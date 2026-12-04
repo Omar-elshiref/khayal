@@ -1,0 +1,28 @@
+import type { Permission } from "./index";
+
+export const PERMISSION_LABEL: Record<Permission, string> = {
+  "customer:manage": "إدارة العملاء",
+  "inspection:create": "إنشاء طلبات معاينة",
+  "inspection:assign": "إسناد المعاينة لفني",
+  "inspection:execute": "تنفيذ المعاينة ورفع المقاسات",
+  "quotation:create": "إنشاء عروض الأسعار",
+  "quotation:review": "مراجعة عروض الأسعار (حسابات)",
+  "quotation:customer-decision": "تسجيل قرار العميل",
+  "order:convert": "تحويل العرض لأوردر",
+  "order:amend": "تعديل أوردر معتمد",
+  "order:cancel": "إلغاء الأوردرات",
+  "order:override-stage": "تجاوز مراحل الموافقة",
+  "purchase:create": "إنشاء طلبات الشراء",
+  "purchase:review": "مراجعة طلبات الشراء (حسابات)",
+  "purchase:update-status": "تحديث حالة الشراء والتصنيع",
+  "installation:schedule": "تحديد مواعيد التركيب",
+  "installation:execute": "تنفيذ التركيب",
+  "payment:record": "تسجيل المدفوعات",
+  "order:close": "إغلاق الأوردر",
+  "finance:view": "الاطلاع على الحسابات",
+  "catalog:manage": "إدارة الأقمشة والأسعار",
+  "supplier:manage": "إدارة الموردين",
+  "user:manage": "إدارة المستخدمين",
+  "audit:view": "سجل العمليات",
+  "report:view": "التقارير",
+};

@@ -13,7 +13,7 @@ export const NAV: NavItem[] = [
   { href: "/installations", label: "التركيبات", ready: false },
   { href: "/finance", label: "الحسابات", permission: "finance:view", ready: false },
   { href: "/catalog", label: "الأقمشة والموردين", permission: "catalog:manage", ready: false },
-  { href: "/users", label: "المستخدمين", permission: "user:manage", ready: false },
+  { href: "/users", label: "المستخدمين", permission: "user:manage", ready: true },
 ];
 
 export const ROLE_LABEL = {
