@@ -32,7 +32,8 @@ GitHub بيحفظ الكود بس. الموقع نفسه محتاج استضاف
 
 ## الحالة
 - [x] Schema كامل + قواعد الـ Workflow + RBAC + محرك الحسابات (10 اختبارات ناجحة)
-- [ ] Auth وتسجيل الدخول + Seed للـ Admin
-- [ ] الـ Layout والـ Sidebar والـ Dashboards
+- [x] Auth وتسجيل الدخول + Seed للـ Admin (`npm run db:seed`)
+- [x] الـ Layout والـ Sidebar (حسب الصلاحيات) + Dashboard أولي
+- [ ] Dashboards لكل دور
 - [ ] العملاء → المعاينات → عروض الأسعار → الأوردرات → المشتريات → التركيب → التحصيل → الضمان
 - [ ] الطباعة PDF والإشعارات والـ Timeline
