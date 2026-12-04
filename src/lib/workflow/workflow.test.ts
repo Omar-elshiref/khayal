@@ -1,0 +1,34 @@
+import { describe, it, expect } from "vitest";
+import { assertTransition, orderMachine, quotationMachine, warrantyPeriod } from "./index";
+
+const sales = { role: "SALES" } as const;
+const acc = { role: "ACCOUNTING" } as const;
+const admin = { role: "ADMIN" } as const;
+
+describe("workflow rules", () => {
+  it("sales cannot convert a quotation accounting has not approved", () => {
+    expect(() => assertTransition(quotationMachine, "PENDING_ACCOUNTING", "CONVERTED", sales)).toThrow();
+  });
+  it("accounting rejection needs a reason", () => {
+    expect(() => assertTransition(quotationMachine, "PENDING_ACCOUNTING", "ACCOUNTING_REJECTED", acc)).toThrow();
+    expect(() => assertTransition(quotationMachine, "PENDING_ACCOUNTING", "ACCOUNTING_REJECTED", acc, {}, "السعر غلط")).not.toThrow();
+  });
+  it("order is not ready for install until everything is received", () => {
+    const p = { role: "PURCHASING" } as const;
+    expect(() => assertTransition(orderMachine, "RECEIVED", "READY_FOR_INSTALL", p, { allItemsReceived: false })).toThrow();
+    expect(() => assertTransition(orderMachine, "RECEIVED", "READY_FOR_INSTALL", p, { allItemsReceived: true })).not.toThrow();
+  });
+  it("cannot close with a balance unless admin exception", () => {
+    expect(() => assertTransition(orderMachine, "PENDING_COLLECTION", "COMPLETED", acc, { remaining: 500 })).toThrow();
+    expect(() => assertTransition(orderMachine, "PENDING_COLLECTION", "COMPLETED", acc, { remaining: 0 })).not.toThrow();
+  });
+  it("only admin can skip stages, and only with a reason", () => {
+    expect(() => assertTransition(orderMachine, "NEW", "COMPLETED", sales)).toThrow();
+    expect(() => assertTransition(orderMachine, "NEW", "COMPLETED", admin)).toThrow();
+    expect(() => assertTransition(orderMachine, "NEW", "COMPLETED", admin, {}, "حالة خاصة")).not.toThrow();
+  });
+  it("warranty is 3 months from installation", () => {
+    const w = warrantyPeriod(new Date("2026-12-15"));
+    expect(w.endDate.toISOString().slice(0, 10)).toBe("2027-03-15");
+  });
+});

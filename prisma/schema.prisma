@@ -1,0 +1,475 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────── Users & permissions (customisable RBAC) ─────────
+enum Role {
+  ADMIN
+  SALES
+  ACCOUNTING
+  PURCHASING
+  TECHNICIAN
+}
+
+model User {
+  id                  String         @id @default(cuid())
+  name                String
+  email               String         @unique
+  passwordHash        String
+  role                Role
+  active              Boolean        @default(true)
+  // Per-user overrides on top of role defaults: { "grant": ["report:view"], "revoke": ["order:cancel"] }
+  permissionOverrides Json?
+  createdAt           DateTime       @default(now())
+  notifications       Notification[]
+  activities          Activity[]
+}
+
+// ───────── Customers ─────────
+model Customer {
+  id          String       @id @default(cuid())
+  name        String
+  phone       String       @unique
+  phone2      String?
+  address     String
+  mapUrl      String?
+  salesRepId  String?
+  notes       String?
+  createdAt   DateTime     @default(now())
+  inspections Inspection[]
+  quotations  Quotation[]
+  orders      Order[]
+  contactLog  ContactLog[]
+}
+
+model ContactLog {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  byUserId   String
+  note       String
+  createdAt  DateTime @default(now())
+}
+
+// ───────── Inspection / measurement ─────────
+enum InspectionType {
+  INSPECTION
+  MEASUREMENT
+}
+
+enum InspectionStatus {
+  NEW
+  SCHEDULED
+  ASSIGNED
+  CONFIRMED
+  DONE
+  NOT_DONE
+  POSTPONED
+  CANCELLED
+}
+
+model Inspection {
+  id           String           @id @default(cuid())
+  number       Int              @unique @default(autoincrement())
+  customerId   String
+  customer     Customer         @relation(fields: [customerId], references: [id])
+  type         InspectionType
+  status       InspectionStatus @default(NEW)
+  scheduledAt  DateTime?
+  fee          Decimal          @default(0) @db.Decimal(12, 2)
+  feeWaived    Boolean          @default(false)
+  feePaid      Boolean          @default(false)
+  salesRepId   String
+  technicianId String?
+  notes        String?
+  cancelReason String?
+  completedAt  DateTime?
+  createdAt    DateTime         @default(now())
+  measurements Measurement[]
+  attachments  Attachment[]
+  quotations   Quotation[]
+}
+
+model Measurement {
+  id           String     @id @default(cuid())
+  inspectionId String
+  inspection   Inspection @relation(fields: [inspectionId], references: [id])
+  label        String
+  widthM       Decimal    @db.Decimal(8, 3)
+  heightM      Decimal    @db.Decimal(8, 3)
+  notes        String?
+}
+
+// ───────── Catalogue & suppliers ─────────
+model Supplier {
+  id             String          @id @default(cuid())
+  name           String
+  phone          String?
+  address        String?
+  rating         Int?
+  notes          String?
+  fabrics        Fabric[]
+  purchaseOrders PurchaseOrder[]
+}
+
+model Fabric {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  name        String
+  curtainType String
+  color       String?
+  category    String?
+  imageUrl    String?
+  pricePerM2  Decimal   @db.Decimal(12, 2)
+  costPerM2   Decimal   @db.Decimal(12, 2)
+  supplierId  String?
+  supplier    Supplier? @relation(fields: [supplierId], references: [id])
+  available   Boolean   @default(true)
+}
+
+// ───────── Quotation (versioned) ─────────
+enum QuotationStatus {
+  DRAFT
+  PENDING_ACCOUNTING
+  ACCOUNTING_APPROVED
+  ACCOUNTING_REJECTED
+  ACCOUNTING_CHANGES_REQUESTED
+  SENT_TO_CUSTOMER
+  CUSTOMER_APPROVED
+  CUSTOMER_CHANGES_REQUESTED
+  CUSTOMER_REJECTED
+  NO_RESPONSE
+  SUPERSEDED
+  CONVERTED
+}
+
+enum DiscountType {
+  NONE
+  FIXED
+  PERCENT
+}
+
+model Quotation {
+  id                  String          @id @default(cuid())
+  number              Int             @default(autoincrement())
+  version             Int             @default(1)
+  parentId            String?
+  parent              Quotation?      @relation("QuoteVersions", fields: [parentId], references: [id])
+  children            Quotation[]     @relation("QuoteVersions")
+  customerId          String
+  customer            Customer        @relation(fields: [customerId], references: [id])
+  inspectionId        String?
+  inspection          Inspection?     @relation(fields: [inspectionId], references: [id])
+  status              QuotationStatus @default(DRAFT)
+  validUntil          DateTime?
+  salesRepId          String
+  changeNote          String?
+
+  installationCost    Decimal         @default(0) @db.Decimal(12, 2)
+  installationFree    Boolean         @default(false)
+  accessoriesCost     Decimal         @default(0) @db.Decimal(12, 2)
+  transportCost       Decimal         @default(0) @db.Decimal(12, 2)
+  otherCosts          Decimal         @default(0) @db.Decimal(12, 2)
+  orderDiscountType   DiscountType    @default(NONE)
+  orderDiscountValue  Decimal         @default(0) @db.Decimal(12, 2)
+  inspectionCredit    Decimal         @default(0) @db.Decimal(12, 2)
+
+  totalCurtains       Int?
+  totalAreaM2         Decimal?        @db.Decimal(12, 3)
+  fabricsTotal        Decimal?        @db.Decimal(12, 2)
+  extrasTotal         Decimal?        @db.Decimal(12, 2)
+  discountsTotal      Decimal?        @db.Decimal(12, 2)
+  grandTotal          Decimal?        @db.Decimal(12, 2)
+
+  customerDecisionAt  DateTime?
+  customerDecisionVia String?
+  createdAt           DateTime        @default(now())
+  lines               QuotationLine[]
+  approvals           Approval[]
+  order               Order?
+
+  @@unique([number, version])
+}
+
+model QuotationLine {
+  id            String       @id @default(cuid())
+  quotationId   String
+  quotation     Quotation    @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  position      Int
+  room          String
+  fabricId      String?
+  fabricCode    String
+  curtainType   String
+  color         String?
+  widthM        Decimal      @db.Decimal(8, 3)
+  heightM       Decimal      @db.Decimal(8, 3)
+  quantity      Int          @default(1)
+  areaM2        Decimal      @db.Decimal(12, 3)
+  pricePerM2    Decimal      @db.Decimal(12, 2)
+  costPerM2     Decimal      @db.Decimal(12, 2)
+  discountType  DiscountType @default(NONE)
+  discountValue Decimal      @default(0) @db.Decimal(12, 2)
+  lineTotal     Decimal      @db.Decimal(12, 2)
+}
+
+// ───────── Approvals (quotations + purchase orders) ─────────
+enum ApprovalTarget {
+  QUOTATION
+  PURCHASE_ORDER
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+}
+
+model Approval {
+  id              String           @id @default(cuid())
+  target          ApprovalTarget
+  quotationId     String?
+  quotation       Quotation?       @relation(fields: [quotationId], references: [id])
+  purchaseOrderId String?
+  purchaseOrder   PurchaseOrder?   @relation(fields: [purchaseOrderId], references: [id])
+  decision        ApprovalDecision
+  reason          String?
+  byUserId        String
+  createdAt       DateTime         @default(now())
+}
+
+// ───────── Executive order ─────────
+enum OrderStatus {
+  NEW
+  AWAITING_PURCHASE_APPROVAL
+  PURCHASE_APPROVED
+  ORDERED_FROM_SUPPLIER
+  IN_PRODUCTION
+  READY_TO_RECEIVE
+  RECEIVED
+  READY_FOR_INSTALL
+  INSTALL_SCHEDULED
+  INSTALLING
+  INSTALLED
+  PENDING_COLLECTION
+  COMPLETED
+  POSTPONED
+  CANCELLED
+}
+
+model Order {
+  id               String           @id @default(cuid())
+  number           Int              @unique @default(autoincrement())
+  customerId       String
+  customer         Customer         @relation(fields: [customerId], references: [id])
+  quotationId      String           @unique
+  quotation        Quotation        @relation(fields: [quotationId], references: [id])
+  status           OrderStatus      @default(NEW)
+  salesRepId       String
+  totalPrice       Decimal          @db.Decimal(12, 2)
+  approvedAt       DateTime
+  approvalVia      String?
+  expectedDelivery DateTime?
+  closedAt         DateTime?
+  cancelReason     String?
+  createdAt        DateTime         @default(now())
+  purchaseOrders   PurchaseOrder[]
+  installations    Installation[]
+  payments         Payment[]
+  expenses         Expense[]
+  warranty         Warranty?
+  activities       Activity[]
+  amendments       OrderAmendment[]
+  tickets          ServiceTicket[]
+}
+
+// The only way to change an approved quotation: Admin only, with reason and before/after snapshot.
+model OrderAmendment {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  adminId   String
+  reason    String
+  before    Json
+  after     Json
+  createdAt DateTime @default(now())
+}
+
+// ───────── Purchasing ─────────
+enum PurchaseStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+  AWAITING_PURCHASE
+  PURCHASED
+  IN_PRODUCTION
+  READY
+  RECEIVED
+  POSTPONED
+  CANCELLED
+}
+
+model PurchaseOrder {
+  id               String         @id @default(cuid())
+  number           Int            @unique @default(autoincrement())
+  orderId          String
+  order            Order          @relation(fields: [orderId], references: [id])
+  supplierId       String
+  supplier         Supplier       @relation(fields: [supplierId], references: [id])
+  status           PurchaseStatus @default(DRAFT)
+  totalCost        Decimal        @default(0) @db.Decimal(12, 2)
+  expectedDelivery DateTime?
+  purchasedAt      DateTime?
+  readyAt          DateTime?
+  receivedAt       DateTime?
+  postponeReason   String?
+  cancelReason     String?
+  notes            String?
+  createdAt        DateTime       @default(now())
+  items            PurchaseItem[]
+  approvals        Approval[]
+  attachments      Attachment[]
+}
+
+model PurchaseItem {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  fabricCode      String
+  curtainType     String
+  widthM          Decimal       @db.Decimal(8, 3)
+  heightM         Decimal       @db.Decimal(8, 3)
+  quantity        Int
+  unitCost        Decimal       @db.Decimal(12, 2)
+  lineCost        Decimal       @db.Decimal(12, 2)
+}
+
+// ───────── Installation (no partial status) ─────────
+enum InstallStatus {
+  NOT_SCHEDULED
+  SCHEDULED
+  ASSIGNED
+  WAITING
+  IN_PROGRESS
+  DONE
+  POSTPONED
+  FAILED
+}
+
+model Installation {
+  id           String        @id @default(cuid())
+  number       Int           @unique @default(autoincrement())
+  orderId      String
+  order        Order         @relation(fields: [orderId], references: [id])
+  status       InstallStatus @default(NOT_SCHEDULED)
+  scheduledAt  DateTime?
+  technicianId String?
+  arrivedAt    DateTime?
+  finishedAt   DateTime?
+  reason       String?
+  notes        String?
+  createdAt    DateTime      @default(now())
+  attachments  Attachment[]
+}
+
+// ───────── Money ─────────
+enum PaymentKind {
+  DEPOSIT
+  INSTALLMENT
+  FINAL
+}
+
+model Payment {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id])
+  kind      PaymentKind
+  amount    Decimal     @db.Decimal(12, 2)
+  method    String
+  receiptNo Int         @unique @default(autoincrement())
+  byUserId  String
+  paidAt    DateTime    @default(now())
+}
+
+model Expense {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  kind      String
+  amount    Decimal  @db.Decimal(12, 2)
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+// ───────── Warranty & service ─────────
+model Warranty {
+  id        String   @id @default(cuid())
+  number    Int      @unique @default(autoincrement())
+  orderId   String   @unique
+  order     Order    @relation(fields: [orderId], references: [id])
+  startDate DateTime
+  endDate   DateTime
+  months    Int      @default(3)
+  active    Boolean  @default(true)
+}
+
+model ServiceTicket {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  kind      String
+  details   String
+  status    String   @default("OPEN")
+  createdAt DateTime @default(now())
+}
+
+// ───────── Cross-cutting ─────────
+model Attachment {
+  id              String         @id @default(cuid())
+  url             String
+  kind            String?
+  inspectionId    String?
+  inspection      Inspection?    @relation(fields: [inspectionId], references: [id])
+  purchaseOrderId String?
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+  installationId  String?
+  installation    Installation?  @relation(fields: [installationId], references: [id])
+  createdAt       DateTime       @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+// Append-only audit trail. App code never updates or deletes rows (DB-level REVOKE is in the first migration, see README).
+model Activity {
+  id        String   @id @default(cuid())
+  orderId   String?
+  order     Order?   @relation(fields: [orderId], references: [id])
+  entity    String
+  entityId  String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  fromState String?
+  toState   String?
+  note      String?
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+}

@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+/* Brand tokens taken from the logo palette: gold #BBAE81, deep brown #30190E, white #FFFFFF */
+@theme {
+  --color-brown-900: #30190e;
+  --color-brown-800: #3f2517;
+  --color-brown-700: #5a3a27;
+  --color-gold-500: #bbae81;
+  --color-gold-300: #d6cdaa;
+  --color-gold-100: #efeadb;
+  --color-cream: #faf8f2;
+  --color-ok: #3f7d4e;
+  --color-warn: #b7791f;
+  --color-danger: #a63d2f;
+  --font-sans: var(--font-plex), system-ui, sans-serif;
+  --font-display: var(--font-ruqaa), serif;
+}
+
+:root { color-scheme: light; --bg: var(--color-cream); --fg: var(--color-brown-900); --surface: #fff; --line: #e6e0cd; }
+[data-theme="dark"] { color-scheme: dark; --bg: #1d0f08; --fg: var(--color-gold-100); --surface: var(--color-brown-900); --line: #4a3223; }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); font-feature-settings: "tnum"; }
+:focus-visible { outline: 2px solid var(--color-gold-500); outline-offset: 2px; }
