@@ -67,8 +67,12 @@ export async function saveQuotationAction(id: string, _: FormState, fd: FormData
   redirect(`/quotations/${savedId}`);
 }
 
-export const submitAction = (id: string, _: FormState, __: FormData) => run(id, "اتبعت للحسابات", a => svc.submitForReview(a, id));
-export const sendAction = (id: string, _: FormState, __: FormData) => run(id, "اتسجّل إنه اتبعت للعميل", a => svc.sendToCustomer(a, id));
+export async function submitAction(id: string, _: FormState, __: FormData) {
+  return run(id, "اتبعت للحسابات", a => svc.submitForReview(a, id));
+}
+export async function sendAction(id: string, _: FormState, __: FormData) {
+  return run(id, "اتسجّل إنه اتبعت للعميل", a => svc.sendToCustomer(a, id));
+}
 
 export async function reviewAction(id: string, _: FormState, fd: FormData) {
   return run(id, "اتسجّل القرار", a => {
