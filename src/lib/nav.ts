@@ -5,7 +5,7 @@ export interface NavItem { href: string; label: string; permission?: Permission;
 // Flip `ready` to true as each module ships.
 export const NAV: NavItem[] = [
   { href: "/dashboard", label: "لوحة التحكم", ready: true },
-  { href: "/customers", label: "العملاء", permission: "customer:manage", ready: false },
+  { href: "/customers", label: "العملاء", permission: "customer:manage", ready: true },
   { href: "/inspections", label: "المعاينات", ready: false },
   { href: "/quotations", label: "عروض الأسعار", ready: false },
   { href: "/orders", label: "الأوردرات", ready: false },
