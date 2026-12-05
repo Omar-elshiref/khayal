@@ -32,3 +32,20 @@ describe("workflow rules", () => {
     expect(w.endDate.toISOString().slice(0, 10)).toBe("2027-03-15");
   });
 });
+
+import { inspectionMachine } from "./index";
+describe("inspection workflow", () => {
+  const tech = { role: "TECHNICIAN" } as const;
+  it("technician cannot finish without measurements", () => {
+    expect(() => assertTransition(inspectionMachine, "CONFIRMED", "DONE", tech, { measurementCount: 0 })).toThrow();
+    expect(() => assertTransition(inspectionMachine, "CONFIRMED", "DONE", tech, { measurementCount: 3 })).not.toThrow();
+  });
+  it("technician cannot cancel; sales needs a reason", () => {
+    expect(() => assertTransition(inspectionMachine, "CONFIRMED", "CANCELLED", tech, {}, "x")).toThrow();
+    expect(() => assertTransition(inspectionMachine, "CONFIRMED", "CANCELLED", sales)).toThrow();
+    expect(() => assertTransition(inspectionMachine, "CONFIRMED", "CANCELLED", sales, {}, "العميل لغى")).not.toThrow();
+  });
+  it("cannot confirm before assigning (only ASSIGNED can be confirmed)", () => {
+    expect(() => assertTransition(inspectionMachine, "SCHEDULED", "CONFIRMED", sales)).toThrow();
+  });
+});

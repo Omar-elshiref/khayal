@@ -1,12 +1,12 @@
 import type { Permission } from "./rbac";
 
-export interface NavItem { href: string; label: string; permission?: Permission; ready: boolean }
+export interface NavItem { href: string; label: string; permission?: Permission; anyOf?: Permission[]; ready: boolean }
 
 // Flip `ready` to true as each module ships.
 export const NAV: NavItem[] = [
   { href: "/dashboard", label: "لوحة التحكم", ready: true },
   { href: "/customers", label: "العملاء", permission: "customer:manage", ready: true },
-  { href: "/inspections", label: "المعاينات", ready: false },
+  { href: "/inspections", label: "المعاينات", anyOf: ["inspection:create", "inspection:execute"], ready: true },
   { href: "/quotations", label: "عروض الأسعار", ready: false },
   { href: "/orders", label: "الأوردرات", ready: false },
   { href: "/purchasing", label: "المشتريات", permission: "purchase:create", ready: false },

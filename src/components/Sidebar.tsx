@@ -6,7 +6,7 @@ import { logout } from "@/app/login/actions";
 type U = UserLike & { name: string };
 
 function Nav({ user }: { user: U }) {
-  const items = NAV.filter(i => !i.permission || can(user, i.permission));
+  const items = NAV.filter(i => (!i.permission || can(user, i.permission)) && (!i.anyOf || i.anyOf.some(p => can(user, p))));
   return (
     <nav className="grid gap-1">
       {items.map(i =>

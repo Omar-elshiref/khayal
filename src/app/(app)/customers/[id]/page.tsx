@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/services/auth.service";
 import { getCustomer } from "@/services/customer.service";
+import Link from "next/link";
 import { can } from "@/lib/rbac";
 import { CustomerForm } from "../CustomerForm";
 import { NoteForm } from "./Note";
@@ -29,6 +30,10 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         {c.salesRepId && c.names[c.salesRepId] ? ` · المسؤول: ${c.names[c.salesRepId]}` : ""}
         {c.mapUrl && <> · <a href={c.mapUrl} target="_blank" rel="noopener noreferrer" className="underline">الموقع على الخريطة</a></>}
       </p>
+
+      {can(me as any, "inspection:create") && (
+        <Link href={`/inspections/new?customer=${c.id}`} className="mt-5 inline-block rounded-md bg-brown-900 text-gold-500 px-4 py-2 hover:bg-brown-800">طلب معاينة جديد للعميل ده</Link>
+      )}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3 max-w-2xl">
         {stats.map(s => (

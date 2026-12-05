@@ -93,3 +93,29 @@ export function warrantyPeriod(installedAt: Date, months = 3) {
   end.setMonth(end.getMonth() + months);
   return { startDate: installedAt, endDate: end, months };
 }
+
+// ───────── Inspection / measurement ─────────
+// Scheduling and technician assignment are explicit operations (they derive NEW / SCHEDULED / ASSIGNED);
+// the buttons below are the remaining state changes.
+type I = "NEW" | "SCHEDULED" | "ASSIGNED" | "CONFIRMED" | "DONE" | "NOT_DONE" | "POSTPONED" | "CANCELLED";
+
+export const inspectionMachine: Machine<I> = {
+  NEW: [{ to: "CANCELLED", permission: "inspection:create", reasonRequired: true }],
+  SCHEDULED: [
+    { to: "POSTPONED", permission: "inspection:create", reasonRequired: true },
+    { to: "CANCELLED", permission: "inspection:create", reasonRequired: true },
+  ],
+  ASSIGNED: [
+    { to: "CONFIRMED", permission: "inspection:assign" },
+    { to: "POSTPONED", permission: "inspection:create", reasonRequired: true },
+    { to: "CANCELLED", permission: "inspection:create", reasonRequired: true },
+  ],
+  CONFIRMED: [
+    { to: "DONE", permission: "inspection:execute", guard: c => (c.measurementCount > 0 ? null : "سجّل مقاس واحد على الأقل قبل إنهاء المعاينة") },
+    { to: "NOT_DONE", permission: "inspection:execute", reasonRequired: true },
+    { to: "POSTPONED", permission: "inspection:create", reasonRequired: true },
+    { to: "CANCELLED", permission: "inspection:create", reasonRequired: true },
+  ],
+  POSTPONED: [{ to: "CANCELLED", permission: "inspection:create", reasonRequired: true }],
+  NOT_DONE: [{ to: "CANCELLED", permission: "inspection:create", reasonRequired: true }],
+};
