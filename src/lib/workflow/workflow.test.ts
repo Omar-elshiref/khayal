@@ -49,3 +49,18 @@ describe("inspection workflow", () => {
     expect(() => assertTransition(inspectionMachine, "SCHEDULED", "CONFIRMED", sales)).toThrow();
   });
 });
+
+describe("quotation workflow (customer side)", () => {
+  it("customer approval needs a confirmation method", () => {
+    expect(() => assertTransition(quotationMachine, "SENT_TO_CUSTOMER", "CUSTOMER_APPROVED", sales, {})).toThrow();
+    expect(() => assertTransition(quotationMachine, "SENT_TO_CUSTOMER", "CUSTOMER_APPROVED", sales, { decisionVia: "واتساب" })).not.toThrow();
+  });
+  it("conversion needs accounting approval on record", () => {
+    expect(() => assertTransition(quotationMachine, "CUSTOMER_APPROVED", "CONVERTED", sales, { accountingApproved: false })).toThrow();
+    expect(() => assertTransition(quotationMachine, "CUSTOMER_APPROVED", "CONVERTED", sales, { accountingApproved: true })).not.toThrow();
+  });
+  it("accounting cannot send to customer; sales cannot approve for accounting", () => {
+    expect(() => assertTransition(quotationMachine, "ACCOUNTING_APPROVED", "SENT_TO_CUSTOMER", acc)).toThrow();
+    expect(() => assertTransition(quotationMachine, "PENDING_ACCOUNTING", "ACCOUNTING_APPROVED", sales)).toThrow();
+  });
+});

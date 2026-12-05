@@ -7,12 +7,12 @@ export const NAV: NavItem[] = [
   { href: "/dashboard", label: "لوحة التحكم", ready: true },
   { href: "/customers", label: "العملاء", permission: "customer:manage", ready: true },
   { href: "/inspections", label: "المعاينات", anyOf: ["inspection:create", "inspection:execute"], ready: true },
-  { href: "/quotations", label: "عروض الأسعار", ready: false },
+  { href: "/quotations", label: "عروض الأسعار", anyOf: ["quotation:create", "quotation:review"], ready: true },
   { href: "/orders", label: "الأوردرات", ready: false },
   { href: "/purchasing", label: "المشتريات", permission: "purchase:create", ready: false },
   { href: "/installations", label: "التركيبات", ready: false },
   { href: "/finance", label: "الحسابات", permission: "finance:view", ready: false },
-  { href: "/catalog", label: "الأقمشة والموردين", permission: "catalog:manage", ready: false },
+  { href: "/catalog", label: "الأقمشة", permission: "catalog:manage", ready: true },
   { href: "/users", label: "المستخدمين", permission: "user:manage", ready: true },
 ];
 

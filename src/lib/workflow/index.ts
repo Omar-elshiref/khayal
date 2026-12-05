@@ -33,7 +33,7 @@ export const quotationMachine: Machine<Q> = {
   ],
   CUSTOMER_CHANGES_REQUESTED: [{ to: "SUPERSEDED", permission: "quotation:create" }],
   // Rule 1: conversion only from a quotation Accounting approved AND the customer accepted.
-  CUSTOMER_APPROVED: [{ to: "CONVERTED", permission: "order:convert" }],
+  CUSTOMER_APPROVED: [{ to: "CONVERTED", permission: "order:convert", guard: c => (c.accountingApproved ? null : "العرض ما اتعتمدش من الحسابات") }],
 };
 
 // ───────── Order ─────────

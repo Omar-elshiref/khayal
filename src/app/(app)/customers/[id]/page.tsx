@@ -34,6 +34,9 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
       {can(me as any, "inspection:create") && (
         <Link href={`/inspections/new?customer=${c.id}`} className="mt-5 inline-block rounded-md bg-brown-900 text-gold-500 px-4 py-2 hover:bg-brown-800">طلب معاينة جديد للعميل ده</Link>
       )}
+      {can(me as any, "quotation:create") && (
+        <Link href={`/quotations/new?customer=${c.id}`} className="mt-5 ms-3 inline-block rounded-md border border-brown-900 px-4 py-2">عرض سعر جديد للعميل ده</Link>
+      )}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3 max-w-2xl">
         {stats.map(s => (
