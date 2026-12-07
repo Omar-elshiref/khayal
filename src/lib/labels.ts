@@ -28,3 +28,38 @@ export const QUOTATION_STATUS = {
   CONVERTED: { label: "اتحولت لأوردر", tone: "bg-ok text-white" },
 } as const;
 export type QuotationStatusKey = keyof typeof QUOTATION_STATUS;
+
+export const ORDER_STATUS = {
+  NEW: { label: "جديد", tone: "bg-gold-100 text-brown-900" },
+  AWAITING_PURCHASE_APPROVAL: { label: "بانتظار موافقة الشراء", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
+  PURCHASE_APPROVED: { label: "اتعتمد الشراء", tone: "bg-[#dcefe2] text-[#245a35]" },
+  ORDERED_FROM_SUPPLIER: { label: "عند المورد", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  IN_PRODUCTION: { label: "قيد التصنيع", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  READY_TO_RECEIVE: { label: "جاهز للاستلام", tone: "bg-[#dcefe2] text-[#245a35]" },
+  RECEIVED: { label: "تم الاستلام", tone: "bg-[#dcefe2] text-[#245a35]" },
+  READY_FOR_INSTALL: { label: "جاهز للتركيب", tone: "bg-ok text-white" },
+  INSTALL_SCHEDULED: { label: "تم تحديد التركيب", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  INSTALLING: { label: "جاري التركيب", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  INSTALLED: { label: "تم التركيب", tone: "bg-[#dcefe2] text-[#245a35]" },
+  PENDING_COLLECTION: { label: "بانتظار التحصيل", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
+  COMPLETED: { label: "مكتمل", tone: "bg-ok text-white" },
+  POSTPONED: { label: "مؤجل", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
+  CANCELLED: { label: "ملغي", tone: "bg-brown-700 text-gold-100" },
+} as const;
+export type OrderStatusKey = keyof typeof ORDER_STATUS;
+
+export const PO_STATUS = {
+  DRAFT: { label: "مسودة", tone: "bg-gold-100 text-brown-900" },
+  PENDING_APPROVAL: { label: "في انتظار الحسابات", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
+  APPROVED: { label: "معتمد - بانتظار الشراء", tone: "bg-[#dcefe2] text-[#245a35]" },
+  REJECTED: { label: "رفضته الحسابات", tone: "bg-danger text-white" },
+  CHANGES_REQUESTED: { label: "الحسابات طلبت تعديل", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
+  AWAITING_PURCHASE: { label: "بانتظار الشراء", tone: "bg-[#dcefe2] text-[#245a35]" },
+  PURCHASED: { label: "تم الشراء من المورد", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  IN_PRODUCTION: { label: "قيد التصنيع / التجهيز", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  READY: { label: "جاهز للاستلام", tone: "bg-[#dcefe2] text-[#245a35]" },
+  RECEIVED: { label: "تم الاستلام", tone: "bg-ok text-white" },
+  POSTPONED: { label: "مؤجل", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
+  CANCELLED: { label: "ملغي", tone: "bg-brown-700 text-gold-100" },
+} as const;
+export type PoStatusKey = keyof typeof PO_STATUS;

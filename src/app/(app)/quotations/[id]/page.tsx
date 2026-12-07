@@ -62,7 +62,7 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
         )}
         {q.changeNote && <div className="sm:col-span-2"><dt className="text-sm opacity-60">التعديلات في النسخة دي</dt><dd>{q.changeNote}</dd></div>}
         {q.customerDecisionVia && <div><dt className="text-sm opacity-60">تأكيد العميل</dt><dd>{q.customerDecisionVia}{q.customerDecisionAt ? ` · ${fmtDateTime.format(q.customerDecisionAt)}` : ""}</dd></div>}
-        {q.order && <div><dt className="text-sm opacity-60">الأوردر</dt><dd>اتحول لأوردر رقم {q.order.number.toLocaleString("ar-EG")}</dd></div>}
+        {q.order && <div><dt className="text-sm opacity-60">الأوردر</dt><dd><Link className="underline" href={`/orders/${q.order.id}`}>اتحول لأوردر رقم {q.order.number.toLocaleString("ar-EG")}</Link></dd></div>}
       </dl>
       {lastReason && ["ACCOUNTING_REJECTED", "ACCOUNTING_CHANGES_REQUESTED"].includes(S) && (
         <p className="mt-4 rounded-md border p-3 max-w-3xl" style={{ borderColor: "var(--color-gold-500)" }}>ملاحظات الحسابات: {lastReason.reason}</p>

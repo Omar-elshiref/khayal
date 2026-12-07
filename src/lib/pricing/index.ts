@@ -64,3 +64,12 @@ export function calcQuote(q: QuoteInput) {
 export function remaining(grandTotal: number, payments: number[]) {
   return toE(toP(grandTotal) - payments.reduce((s, p) => s + toP(p), 0));
 }
+
+/** Purchase order totals: unitCost is the cost of ONE curtain piece. */
+export function calcPurchase(items: { quantity: number; unitCost: number }[]) {
+  const lines = items.map(i => {
+    if (i.quantity < 1 || i.unitCost < 0) throw new Error("كمية أو تكلفة غير صحيحة");
+    return toE(Math.round(toP(i.unitCost) * i.quantity));
+  });
+  return { lines, total: toE(lines.reduce((s, l) => s + toP(l), 0)) };
+}

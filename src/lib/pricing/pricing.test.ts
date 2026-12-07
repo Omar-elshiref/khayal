@@ -29,3 +29,12 @@ describe("pricing", () => {
     expect(remaining(3990, [1000, 500])).toBe(2490);
   });
 });
+
+import { calcPurchase } from "./index";
+describe("purchase totals", () => {
+  it("sums unit cost × quantity without drift", () => {
+    const r = calcPurchase([{ quantity: 3, unitCost: 10.1 }, { quantity: 1, unitCost: 0.2 }]);
+    expect(r.lines).toEqual([30.3, 0.2]);
+    expect(r.total).toBe(30.5);
+  });
+});

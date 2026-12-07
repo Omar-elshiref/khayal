@@ -119,3 +119,35 @@ export const inspectionMachine: Machine<I> = {
   POSTPONED: [{ to: "CANCELLED", permission: "inspection:create", reasonRequired: true }],
   NOT_DONE: [{ to: "CANCELLED", permission: "inspection:create", reasonRequired: true }],
 };
+
+// ───────── Purchase order ─────────
+type P = "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "CHANGES_REQUESTED" | "AWAITING_PURCHASE"
+  | "PURCHASED" | "IN_PRODUCTION" | "READY" | "RECEIVED" | "POSTPONED" | "CANCELLED";
+
+const cancel = { to: "CANCELLED" as const, permission: "purchase:create" as Permission, reasonRequired: true };
+const postpone = { to: "POSTPONED" as const, permission: "purchase:update-status" as Permission, reasonRequired: true };
+const submit: Transition<P> = {
+  to: "PENDING_APPROVAL", permission: "purchase:create",
+  guard: c => (c.itemCount > 0 ? null : "أضف صنف واحد على الأقل"),
+};
+
+export const purchaseMachine: Machine<P> = {
+  DRAFT: [submit, cancel],
+  CHANGES_REQUESTED: [submit, cancel],
+  REJECTED: [submit, cancel],
+  PENDING_APPROVAL: [
+    { to: "APPROVED", permission: "purchase:review" },
+    { to: "REJECTED", permission: "purchase:review", reasonRequired: true },
+    { to: "CHANGES_REQUESTED", permission: "purchase:review", reasonRequired: true },
+    cancel,
+  ],
+  // Rule 2: nothing is "purchased" before Accounting approves.
+  APPROVED: [{ to: "PURCHASED", permission: "purchase:update-status" }, postpone, cancel],
+  PURCHASED: [
+    { to: "IN_PRODUCTION", permission: "purchase:update-status" },
+    { to: "READY", permission: "purchase:update-status" }, postpone, cancel,
+  ],
+  IN_PRODUCTION: [{ to: "READY", permission: "purchase:update-status" }, postpone, cancel],
+  READY: [{ to: "RECEIVED", permission: "purchase:update-status" }, postpone, cancel],
+  POSTPONED: [{ to: "APPROVED", permission: "purchase:update-status" }, cancel],
+};

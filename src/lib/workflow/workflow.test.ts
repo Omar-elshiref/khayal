@@ -64,3 +64,22 @@ describe("quotation workflow (customer side)", () => {
     expect(() => assertTransition(quotationMachine, "PENDING_ACCOUNTING", "ACCOUNTING_APPROVED", sales)).toThrow();
   });
 });
+
+import { purchaseMachine } from "./index";
+describe("purchase workflow", () => {
+  const buyer = { role: "PURCHASING" } as const;
+  it("cannot be purchased before accounting approval", () => {
+    expect(() => assertTransition(purchaseMachine, "PENDING_APPROVAL", "PURCHASED", buyer)).toThrow();
+    expect(() => assertTransition(purchaseMachine, "DRAFT", "PURCHASED", buyer)).toThrow();
+    expect(() => assertTransition(purchaseMachine, "APPROVED", "PURCHASED", buyer)).not.toThrow();
+  });
+  it("purchasing cannot approve its own PO; accounting cannot mark purchased", () => {
+    expect(() => assertTransition(purchaseMachine, "PENDING_APPROVAL", "APPROVED", buyer)).toThrow();
+    expect(() => assertTransition(purchaseMachine, "APPROVED", "PURCHASED", acc)).toThrow();
+  });
+  it("rejection needs a reason; submit needs items", () => {
+    expect(() => assertTransition(purchaseMachine, "PENDING_APPROVAL", "REJECTED", acc)).toThrow();
+    expect(() => assertTransition(purchaseMachine, "DRAFT", "PENDING_APPROVAL", buyer, { itemCount: 0 })).toThrow();
+    expect(() => assertTransition(purchaseMachine, "DRAFT", "PENDING_APPROVAL", buyer, { itemCount: 2 })).not.toThrow();
+  });
+});
