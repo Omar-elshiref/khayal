@@ -38,3 +38,11 @@ describe("purchase totals", () => {
     expect(r.total).toBe(30.5);
   });
 });
+
+import { sumMoney, subMoney } from "./index";
+describe("money helpers", () => {
+  it("sums and subtracts without float drift", () => {
+    expect(sumMoney([0.1, 0.2])).toBe(0.3);
+    expect(subMoney(1000.1, 400.05)).toBe(600.05);
+  });
+});

@@ -18,6 +18,7 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   "installation:schedule": "تحديد مواعيد التركيب",
   "installation:execute": "تنفيذ التركيب",
   "payment:record": "تسجيل المدفوعات",
+  "expense:record": "تسجيل المصروفات الفعلية",
   "order:close": "إغلاق الأوردر",
   "finance:view": "الاطلاع على الحسابات",
   "catalog:manage": "إدارة الأقمشة والأسعار",

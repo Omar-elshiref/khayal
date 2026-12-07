@@ -1,11 +1,11 @@
-import { INSPECTION_STATUS, QUOTATION_STATUS, ORDER_STATUS, PO_STATUS } from "./labels";
+import { INSPECTION_STATUS, QUOTATION_STATUS, ORDER_STATUS, PO_STATUS, INSTALL_STATUS } from "./labels";
 
 export interface Act { entity: string; action: string; fromState: string | null; toState: string | null; note: string | null; reason: string | null }
 
 const MAPS: Record<string, Record<string, { label: string }>> = {
-  inspection: INSPECTION_STATUS, quotation: QUOTATION_STATUS, order: ORDER_STATUS, purchase: PO_STATUS,
+  inspection: INSPECTION_STATUS, quotation: QUOTATION_STATUS, order: ORDER_STATUS, purchase: PO_STATUS, installation: INSTALL_STATUS,
 };
-const ENTITY: Record<string, string> = { inspection: "معاينة", quotation: "عرض سعر", order: "الأوردر", purchase: "طلب شراء" };
+const ENTITY: Record<string, string> = { inspection: "معاينة", quotation: "عرض سعر", order: "الأوردر", purchase: "طلب شراء", installation: "تركيب", payment: "تحصيل", expense: "مصروف", warranty: "ضمان", ticket: "صيانة" };
 const st = (entity: string, s: string | null) => (s ? MAPS[entity]?.[s]?.label ?? s : "");
 
 export const entityLabel = (e: string) => ENTITY[e] ?? e;
@@ -29,7 +29,17 @@ export function describeActivity(a: Act): string {
     case "order:cancel": return "إلغاء الأوردر";
     case "purchase:create": return `إنشاء طلب الشراء — ${a.note ?? ""}`;
     case "purchase:update": return `تعديل طلب الشراء — ${a.note ?? ""}`;
+    case "installation:create": return `إنشاء طلب التركيب (${st("installation", a.toState)})`;
+    case "installation:schedule": return "تحديد موعد التركيب";
+    case "installation:reschedule": return "إعادة جدولة التركيب";
+    case "installation:assign": return "إسناد التركيب لفني";
+    case "payment:create": return `تسجيل دفعة: ${a.note}`;
+    case "expense:create": return `تسجيل مصروف: ${a.note}`;
+    case "warranty:create": return `بدء الضمان — ${a.note ?? ""}`;
+    case "ticket:create": return `طلب ${a.note}`;
+    case "ticket:close": return `قفل طلب صيانة: ${a.note ?? ""}`;
     default:
-      return a.action === "transition" ? arrow : a.action;
+      if (a.action === "transition") return a.entity === "order" && a.note ? `${arrow} — ${a.note}` : arrow;
+      return a.action;
   }
 }

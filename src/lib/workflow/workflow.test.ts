@@ -83,3 +83,27 @@ describe("purchase workflow", () => {
     expect(() => assertTransition(purchaseMachine, "DRAFT", "PENDING_APPROVAL", buyer, { itemCount: 2 })).not.toThrow();
   });
 });
+
+import { installationMachine } from "./index";
+describe("installation workflow", () => {
+  const tech2 = { role: "TECHNICIAN" } as const;
+  it("technician can only start after the appointment is confirmed", () => {
+    expect(() => assertTransition(installationMachine, "ASSIGNED", "IN_PROGRESS", tech2)).toThrow();
+    expect(() => assertTransition(installationMachine, "WAITING", "IN_PROGRESS", tech2)).not.toThrow();
+  });
+  it("there is no partial installation status; failure needs a reason", () => {
+    expect(() => assertTransition(installationMachine, "IN_PROGRESS", "PARTIAL" as any, tech2)).toThrow();
+    expect(() => assertTransition(installationMachine, "IN_PROGRESS", "FAILED", tech2)).toThrow();
+    expect(() => assertTransition(installationMachine, "IN_PROGRESS", "FAILED", tech2, {}, "العميل مش موجود")).not.toThrow();
+  });
+  it("technician cannot confirm or postpone on behalf of sales", () => {
+    expect(() => assertTransition(installationMachine, "ASSIGNED", "WAITING", tech2)).toThrow();
+    expect(() => assertTransition(installationMachine, "WAITING", "POSTPONED", tech2, {}, "x")).toThrow();
+  });
+});
+describe("closing an order", () => {
+  it("balance blocks closing unless an admin exception is recorded", () => {
+    expect(() => assertTransition(orderMachine, "PENDING_COLLECTION", "COMPLETED", acc, { remaining: 100, adminException: false })).toThrow();
+    expect(() => assertTransition(orderMachine, "PENDING_COLLECTION", "COMPLETED", acc, { remaining: 100, adminException: true })).not.toThrow();
+  });
+});

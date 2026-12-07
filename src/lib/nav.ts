@@ -11,8 +11,9 @@ export const NAV: NavItem[] = [
   { href: "/orders", label: "الأوردرات", anyOf: ["order:convert", "purchase:create", "purchase:review", "finance:view", "installation:schedule"], ready: true },
   { href: "/purchasing", label: "طلبات الشراء", anyOf: ["purchase:create", "purchase:review"], ready: true },
   { href: "/suppliers", label: "الموردين", permission: "supplier:manage", ready: true },
-  { href: "/installations", label: "التركيبات", ready: false },
-  { href: "/finance", label: "الحسابات", permission: "finance:view", ready: false },
+  { href: "/installations", label: "التركيبات", anyOf: ["installation:schedule", "installation:execute"], ready: true },
+  { href: "/finance", label: "الحسابات", permission: "finance:view", ready: true },
+  { href: "/warranties", label: "الضمان والصيانة", anyOf: ["customer:manage", "finance:view", "order:close"], ready: true },
   { href: "/catalog", label: "الأقمشة", permission: "catalog:manage", ready: true },
   { href: "/users", label: "المستخدمين", permission: "user:manage", ready: true },
 ];

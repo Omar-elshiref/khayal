@@ -151,3 +151,20 @@ export const purchaseMachine: Machine<P> = {
   READY: [{ to: "RECEIVED", permission: "purchase:update-status" }, postpone, cancel],
   POSTPONED: [{ to: "APPROVED", permission: "purchase:update-status" }, cancel],
 };
+
+// ───────── Installation (no partial status: either fully done, or postponed / failed with a reason and a new date) ─────────
+type N = "NOT_SCHEDULED" | "SCHEDULED" | "ASSIGNED" | "WAITING" | "IN_PROGRESS" | "DONE" | "POSTPONED" | "FAILED";
+
+const salesPostpone: Transition<N> = { to: "POSTPONED", permission: "installation:schedule", reasonRequired: true };
+const techFail: Transition<N> = { to: "FAILED", permission: "installation:execute", reasonRequired: true };
+
+export const installationMachine: Machine<N> = {
+  SCHEDULED: [salesPostpone],
+  ASSIGNED: [{ to: "WAITING", permission: "installation:schedule" }, salesPostpone],
+  WAITING: [{ to: "IN_PROGRESS", permission: "installation:execute" }, salesPostpone, techFail],
+  IN_PROGRESS: [
+    { to: "DONE", permission: "installation:execute" },
+    techFail,
+    { to: "POSTPONED", permission: "installation:execute", reasonRequired: true },
+  ],
+};

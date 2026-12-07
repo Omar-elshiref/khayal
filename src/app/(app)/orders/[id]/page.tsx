@@ -11,6 +11,7 @@ import { egp, m2 } from "@/lib/format";
 import { fmtDateTime } from "@/lib/time";
 import { Badge } from "@/components/Badge";
 import { MarkReadyButton, CancelOrderForm } from "../../purchasing/Panels";
+import { OrderMoney } from "./OrderMoney";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           S === "ORDERED_FROM_SUPPLIER" || S === "IN_PRODUCTION" ? "متابعة المورد لحد ما الطلب يجهز." :
           S === "READY_TO_RECEIVE" ? "استلام الطلب من المورد." :
           S === "RECEIVED" ? "مدير المشتريات يأكد جاهزية الأوردر للتركيب." :
-          S === "READY_FOR_INSTALL" ? "المبيعات تتفق مع العميل على موعد التركيب (الخطوة الجاية في النظام)." :
+          S === "READY_FOR_INSTALL" ? "المبيعات تتفق مع العميل على موعد التركيب وتنشئ طلب التركيب." :
+          S === "INSTALL_SCHEDULED" ? "تأكيد الموعد وتنفيذ التركيب بواسطة الفني." :
+          S === "INSTALLING" ? "الفني بينفذ التركيب." :
+          S === "POSTPONED" ? "التركيب ماتمش: المبيعات تحدد موعد جديد." :
+          S === "PENDING_COLLECTION" ? "الحسابات تتأكد من التحصيل وتقفل الأوردر." :
+          S === "COMPLETED" ? "الأوردر مكتمل والضمان شغال." :
           S === "CANCELLED" ? "الأوردر ملغي." : "—"}</p>
         {current?.reason && <p className="mt-1 text-sm opacity-70">آخر ملاحظة: {current.reason}</p>}
       </section>
@@ -83,6 +89,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           {S === "RECEIVED" && can(actor, "purchase:update-status") && <MarkReadyButton orderId={o.id} />}
         </div>
       </section>
+
+      <OrderMoney actor={actor} order={o as any} />
 
       <section className="mt-10">
         <h2 className="font-medium mb-3">الستائر المطلوبة ({(o.quotation.totalCurtains ?? 0).toLocaleString("ar-EG")} · {m2(Number(o.quotation.totalAreaM2 ?? 0))})</h2>

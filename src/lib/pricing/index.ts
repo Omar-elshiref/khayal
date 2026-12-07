@@ -73,3 +73,6 @@ export function calcPurchase(items: { quantity: number; unitCost: number }[]) {
   });
   return { lines, total: toE(lines.reduce((s, l) => s + toP(l), 0)) };
 }
+
+export const sumMoney = (values: number[]) => toE(values.reduce((s, v) => s + toP(v), 0));
+export const subMoney = (a: number, b: number) => toE(toP(a) - toP(b));

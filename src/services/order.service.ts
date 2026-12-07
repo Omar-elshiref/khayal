@@ -17,6 +17,9 @@ export async function getOrder(id: string) {
       customer: true,
       quotation: { include: { lines: { orderBy: { position: "asc" } } } },
       purchaseOrders: { orderBy: { createdAt: "asc" }, include: { supplier: { select: { name: true } }, _count: { select: { items: true } } } },
+      installations: { orderBy: { createdAt: "asc" }, select: { id: true, number: true, status: true, scheduledAt: true } },
+      tickets: { orderBy: { createdAt: "desc" } },
+      warranty: true,
     },
   });
   if (!o) return null;
@@ -31,7 +34,8 @@ export async function getOrder(id: string) {
     },
     orderBy: { createdAt: "asc" },
   });
-  const ids = [...new Set([o.salesRepId, ...acts.map(a => a.userId)])];
+  const payers = await db.payment.findMany({ where: { orderId: id }, select: { byUserId: true } });
+  const ids = [...new Set([o.salesRepId, ...acts.map(a => a.userId), ...payers.map(p => p.byUserId)])];
   const people = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
   return { ...o, activities: acts, names: Object.fromEntries(people.map(p => [p.id, p.name])) as Record<string, string> };
 }

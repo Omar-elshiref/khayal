@@ -63,3 +63,20 @@ export const PO_STATUS = {
   CANCELLED: { label: "ملغي", tone: "bg-brown-700 text-gold-100" },
 } as const;
 export type PoStatusKey = keyof typeof PO_STATUS;
+
+export const INSTALL_STATUS = {
+  NOT_SCHEDULED: { label: "لم يتم تحديد موعد", tone: "bg-gold-100 text-brown-900" },
+  SCHEDULED: { label: "تم تحديد الموعد", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  ASSIGNED: { label: "تم إسناد المهمة للفني", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  WAITING: { label: "في انتظار التنفيذ", tone: "bg-[#dcefe2] text-[#245a35]" },
+  IN_PROGRESS: { label: "جاري التركيب", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
+  DONE: { label: "تم التركيب", tone: "bg-ok text-white" },
+  POSTPONED: { label: "مؤجل", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
+  FAILED: { label: "تعذر التركيب", tone: "bg-danger text-white" },
+} as const;
+export type InstallStatusKey = keyof typeof INSTALL_STATUS;
+
+export const PAYMENT_KIND = { DEPOSIT: "دفعة مقدمة", INSTALLMENT: "دفعة", FINAL: "الدفعة النهائية" } as const;
+export const PAYMENT_METHODS = ["كاش", "تحويل بنكي", "إنستاباي", "فودافون كاش", "شيك", "فيزا"] as const;
+export const EXPENSE_KIND = { INSTALLATION: "تركيب", TRANSPORT: "نقل", OTHER: "مصروفات أخرى" } as const;
+export const TICKET_KIND = { MAINTENANCE: "صيانة", COMPLAINT: "شكوى" } as const;
