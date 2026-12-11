@@ -54,9 +54,15 @@ async function run(id: string, ok: string, fn: (a: Actor) => Promise<unknown>): 
 export async function saveQuotationAction(id: string, _: FormState, fd: FormData): Promise<FormState> {
   let savedId: string;
   try {
-    const p: any = payload.parse(JSON.parse(String(fd.get("payload") ?? "{}")));
+    const raw = JSON.parse(String(fd.get("payload") ?? "{}"));
+    const kind = z.enum(["CURTAINS", "MAINTENANCE", "ACCESSORY"]).parse(raw.kind ?? "CURTAINS");
+    if (kind !== "CURTAINS" && Array.isArray(raw.lines)) {
+      // priced per item: no dimensions, and the code / description are optional
+      raw.lines = raw.lines.map((l: any) => ({ ...l, widthM: "1", heightM: "1", fabricCode: String(l.fabricCode ?? "").trim() || "—", curtainType: String(l.curtainType ?? "").trim() || "—" }));
+    }
+    const p: any = payload.parse(raw);
     savedId = await svc.saveQuotation(await actor(), {
-      customerId: p.customerId ?? "", inspectionId: p.inspectionId ?? null,
+      kind, customerId: p.customerId ?? "", inspectionId: p.inspectionId ?? null,
       validUntil: p.validUntil ? cairoLocalToDate(`${p.validUntil}T23:59`) : null,
       lines: p.lines.map((l: any) => ({ room: l.room, fabricCode: l.fabricCode, curtainType: l.curtainType, color: l.color, widthM: l.widthM, heightM: l.heightM, quantity: l.quantity, pricePerM2: l.pricePerM2, discount: { type: l.discountType, value: l.discountValue } })),
       installationCost: p.installationCost, installationFree: p.installationFree, accessoriesCost: p.accessoriesCost, transportCost: p.transportCost, otherCosts: p.otherCosts,

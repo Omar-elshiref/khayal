@@ -4,9 +4,10 @@ import { getCurrentUser } from "@/services/auth.service";
 import { getQuotation } from "@/services/quotation.service";
 import { asActor } from "@/lib/actor";
 import { can } from "@/lib/rbac";
-import { QUOTATION_STATUS, type QuotationStatusKey } from "@/lib/labels";
-import { egp, m2 } from "@/lib/format";
+import { QUOTATION_STATUS, REQUEST_KIND_LABEL, type QuotationStatusKey } from "@/lib/labels";
+import { egp, m2, idNum } from "@/lib/format";
 import { fmtDateTime } from "@/lib/time";
+import { PrintLink } from "@/components/print/PrintLink";
 import { Badge } from "@/components/Badge";
 import { SubmitButton, SendButton, ConvertButton, ReviewForm, CustomerDecisionForm, NewVersionForm } from "./Panels";
 
@@ -25,6 +26,7 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
   if (!q) notFound();
 
   const S = q.status as QuotationStatusKey;
+  const piece = q.kind !== "CURTAINS";
   const sales = can(actor, "quotation:create");
   const decide = can(actor, "quotation:customer-decision");
   const showCost = can(actor, "finance:view");
@@ -45,8 +47,10 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-3xl">عرض سعر رقم {q.number.toLocaleString("ar-EG")} — نسخة {q.version.toLocaleString("ar-EG")}</h1>
+        <h1 className="font-display text-3xl">عرض سعر رقم {idNum(q.number)} — نسخة {q.version.toLocaleString("ar-EG")}</h1>
         <Badge {...QUOTATION_STATUS[S]} />
+        <span className="text-sm opacity-70">{REQUEST_KIND_LABEL[q.kind]}</span>
+        <PrintLink href={`/print/quotation/${q.id}`} label="عرض السعر" />
         {expired && <span className="text-danger text-sm">انتهت صلاحيته</span>}
       </div>
       <dl className="mt-5 grid gap-x-10 gap-y-2 sm:grid-cols-2 max-w-3xl">
@@ -54,7 +58,7 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
         <div><dt className="text-sm opacity-60">العنوان</dt><dd>{q.customer.address}</dd></div>
         <div><dt className="text-sm opacity-60">موظف المبيعات</dt><dd>{q.names[q.salesRepId] ?? "—"}</dd></div>
         <div><dt className="text-sm opacity-60">صالح لحد</dt><dd>{q.validUntil ? fmtDateTime.format(q.validUntil).split("،")[0] : "—"}</dd></div>
-        {q.inspection && <div><dt className="text-sm opacity-60">المعاينة المرتبطة</dt><dd><Link className="underline" href={`/inspections/${q.inspection.id}`}>رقم {q.inspection.number.toLocaleString("ar-EG")}</Link></dd></div>}
+        {q.inspection && <div><dt className="text-sm opacity-60">المعاينة المرتبطة</dt><dd><Link className="underline" href={`/inspections/${q.inspection.id}`}>رقم {idNum(q.inspection.number)}</Link></dd></div>}
         {q.versions.length > 1 && (
           <div><dt className="text-sm opacity-60">النسخ</dt><dd className="flex flex-wrap gap-2">{q.versions.map(v => (
             <Link key={v.id} href={`/quotations/${v.id}`} className={v.id === q.id ? "font-semibold" : "underline"}>نسخة {v.version.toLocaleString("ar-EG")}</Link>
@@ -62,7 +66,7 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
         )}
         {q.changeNote && <div className="sm:col-span-2"><dt className="text-sm opacity-60">التعديلات في النسخة دي</dt><dd>{q.changeNote}</dd></div>}
         {q.customerDecisionVia && <div><dt className="text-sm opacity-60">تأكيد العميل</dt><dd>{q.customerDecisionVia}{q.customerDecisionAt ? ` · ${fmtDateTime.format(q.customerDecisionAt)}` : ""}</dd></div>}
-        {q.order && <div><dt className="text-sm opacity-60">الأوردر</dt><dd><Link className="underline" href={`/orders/${q.order.id}`}>اتحول لأوردر رقم {q.order.number.toLocaleString("ar-EG")}</Link></dd></div>}
+        {q.order && <div><dt className="text-sm opacity-60">الأوردر</dt><dd><Link className="underline" href={`/orders/${q.order.id}`}>اتحول لأوردر رقم {idNum(q.order.number)}</Link></dd></div>}
       </dl>
       {lastReason && ["ACCOUNTING_REJECTED", "ACCOUNTING_CHANGES_REQUESTED"].includes(S) && (
         <p className="mt-4 rounded-md border p-3 max-w-3xl" style={{ borderColor: "var(--color-gold-500)" }}>ملاحظات الحسابات: {lastReason.reason}</p>
@@ -71,15 +75,15 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
       <div className="mt-8 overflow-x-auto rounded-lg border" style={{ background: "var(--surface)", borderColor: "var(--line)" }}>
         <table className="w-full text-right text-sm">
           <thead><tr className="border-b" style={{ borderColor: "var(--line)" }}>
-            {["#", "الغرفة", "الكود", "النوع", "اللون", "العرض", "الارتفاع", "الكمية", "المساحة", "سعر المتر", ...(showCost ? ["التكلفة"] : []), "الخصم", "الإجمالي"].map(h => <th key={h} className="p-2.5 font-medium whitespace-nowrap">{h}</th>)}
+            {["#", "الغرفة", "الكود", "النوع", "اللون", "العرض", "الارتفاع", "الكمية", "المساحة", "سعر المتر", ...(showCost ? ["التكلفة"] : []), "الخصم", "الإجمالي"].map(h => <th key={h} className={`p-2.5 font-medium whitespace-nowrap ${piece && ["اللون", "العرض", "الارتفاع", "المساحة"].includes(h) ? "hidden" : ""}`}>{h}</th>)}
           </tr></thead>
           <tbody>
             {q.lines.map(l => (
               <tr key={l.id} className="border-b last:border-0" style={{ borderColor: "var(--line)" }}>
                 <td className="p-2.5">{l.position.toLocaleString("ar-EG")}</td><td className="p-2.5">{l.room}</td>
-                <td className="p-2.5" dir="ltr">{l.fabricCode}</td><td className="p-2.5">{l.curtainType}</td><td className="p-2.5">{l.color}</td>
-                <td className="p-2.5">{Number(l.widthM).toLocaleString("ar-EG")}</td><td className="p-2.5">{Number(l.heightM).toLocaleString("ar-EG")}</td>
-                <td className="p-2.5">{l.quantity.toLocaleString("ar-EG")}</td><td className="p-2.5">{m2(Number(l.areaM2))}</td>
+                <td className="p-2.5" dir="ltr">{l.fabricCode}</td><td className="p-2.5">{l.curtainType}</td><td className={`p-2.5 ${piece ? "hidden" : ""}`}>{l.color}</td>
+                <td className={`p-2.5 ${piece ? "hidden" : ""}`}>{Number(l.widthM).toLocaleString("ar-EG")}</td><td className={`p-2.5 ${piece ? "hidden" : ""}`}>{Number(l.heightM).toLocaleString("ar-EG")}</td>
+                <td className="p-2.5">{l.quantity.toLocaleString("ar-EG")}</td><td className={`p-2.5 ${piece ? "hidden" : ""}`}>{m2(Number(l.areaM2))}</td>
                 <td className="p-2.5">{egp(Number(l.pricePerM2))}</td>
                 {showCost && <td className="p-2.5">{egp(Number(l.costPerM2))}</td>}
                 <td className="p-2.5">{l.discountType === "NONE" ? "—" : `${Number(l.discountValue).toLocaleString("ar-EG")} ${DISC[l.discountType]}`}</td>
@@ -92,7 +96,7 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
 
       <dl className="mt-6 grid grid-cols-2 gap-y-1.5 max-w-sm">
         <dt>عدد الستائر</dt><dd>{(q.totalCurtains ?? 0).toLocaleString("ar-EG")}</dd>
-        <dt>إجمالي المساحة</dt><dd>{m2(Number(q.totalAreaM2 ?? 0))}</dd>
+        {!piece && <><dt>إجمالي المساحة</dt><dd>{m2(Number(q.totalAreaM2 ?? 0))}</dd></>}
         <dt>قيمة الأقمشة</dt><dd>{egp(Number(q.fabricsTotal ?? 0))}</dd>
         <dt>التركيب</dt><dd>{q.installationFree ? "مجاني" : egp(Number(q.installationCost))}</dd>
         <dt>الإضافات (إجمالي)</dt><dd>{egp(Number(q.extrasTotal ?? 0))}</dd>

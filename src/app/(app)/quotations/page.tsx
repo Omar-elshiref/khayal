@@ -5,7 +5,7 @@ import { listQuotations } from "@/services/quotation.service";
 import { asActor } from "@/lib/actor";
 import { can } from "@/lib/rbac";
 import { QUOTATION_STATUS, type QuotationStatusKey } from "@/lib/labels";
-import { egp } from "@/lib/format";
+import { egp, idNum } from "@/lib/format";
 import { fmtDateTime } from "@/lib/time";
 import { Badge } from "@/components/Badge";
 
@@ -38,7 +38,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
           <tbody>
             {rows.map(r => (
               <tr key={r.id} className="border-b last:border-0" style={{ borderColor: "var(--line)" }}>
-                <td className="p-3"><Link href={`/quotations/${r.id}`} className="underline">{r.number.toLocaleString("ar-EG")} / نسخة {r.version.toLocaleString("ar-EG")}</Link></td>
+                <td className="p-3"><Link href={`/quotations/${r.id}`} className="underline">{idNum(r.number)} / نسخة {r.version.toLocaleString("ar-EG")}</Link></td>
                 <td className="p-3">{r.customer.name}</td>
                 <td className="p-3">{r.grandTotal != null ? egp(Number(r.grandTotal)) : "—"}</td>
                 <td className="p-3">{fmtDateTime.format(r.createdAt)}</td>

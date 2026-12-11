@@ -1,3 +1,4 @@
+import { idNum } from "@/lib/format";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/services/auth.service";
 import { getOrderForPurchase } from "@/services/purchase.service";
@@ -25,7 +26,7 @@ export default async function NewPurchase({ searchParams }: { searchParams: Prom
   });
   return (
     <>
-      <h1 className="font-display text-3xl">طلب شراء جديد — أوردر {order.number.toLocaleString("ar-EG")}</h1>
+      <h1 className="font-display text-3xl">طلب شراء جديد — أوردر {idNum(order.number)}</h1>
       <p className="mt-2 opacity-70">العميل: {order.customer.name}. الأصناف اتنقلت من عرض السعر المعتمد والتكلفة من كتالوج الأقمشة.</p>
       <div className="mt-6">
         <PurchaseEditor poId="new" orderId={order.id} suppliers={suppliers} initial={{ supplierId: "", expectedDelivery: "", notes: "", items }} />

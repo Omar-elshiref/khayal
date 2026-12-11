@@ -2,12 +2,11 @@ import Link from "next/link";
 import type { Actor } from "@/lib/actor";
 import { can } from "@/lib/rbac";
 import { orderFinancials } from "@/services/finance.service";
-import { listTechnicians } from "@/services/installation.service";
 import { INSTALL_STATUS, PAYMENT_KIND, EXPENSE_KIND, TICKET_KIND } from "@/lib/labels";
-import { egp } from "@/lib/format";
+import { egp, idNum } from "@/lib/format";
 import { fmtDateTime } from "@/lib/time";
 import { Badge } from "@/components/Badge";
-import { RecordPaymentForm, ExpenseForm, CloseOrderForm, CreateInstallationForm, TicketForm, CloseTicketButton } from "./FinancePanels";
+import { RecordPaymentForm, ExpenseForm, CloseOrderForm, CreateInstallationForm, TicketForm, CloseTicketButton, ConfirmPaymentButton } from "./FinancePanels";
 
 type O = {
   id: string; status: string;
@@ -25,7 +24,6 @@ export async function OrderMoney({ actor, order }: { actor: Actor; order: O }) {
   const canSchedule = can(actor, "installation:schedule");
   const seeMoney = can(actor, "payment:record") || can(actor, "finance:view") || can(actor, "order:convert");
   const f = seeMoney ? await orderFinancials(order.id) : null;
-  const technicians = canSchedule && S === "READY_FOR_INSTALL" && order.installations.length === 0 ? await listTechnicians() : [];
   const canTicket = can(actor, "customer:manage");
 
   return (
@@ -36,14 +34,14 @@ export async function OrderMoney({ actor, order }: { actor: Actor; order: O }) {
           <ul className="grid gap-2 max-w-3xl">
             {order.installations.map(i => (
               <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3" style={{ borderColor: "var(--line)" }}>
-                <Link href={`/installations/${i.id}`} className="underline">تركيب رقم {i.number.toLocaleString("ar-EG")}</Link>
+                <Link href={`/installations/${i.id}`} className="underline">تركيب رقم {idNum(i.number)}</Link>
                 <span>{i.scheduledAt ? fmtDateTime.format(i.scheduledAt) : "من غير موعد"}</span>
                 <Badge {...INSTALL_STATUS[i.status]} />
               </li>
             ))}
           </ul>
           {canSchedule && S === "READY_FOR_INSTALL" && order.installations.length === 0 && (
-            <div className="mt-4"><CreateInstallationForm orderId={order.id} technicians={technicians} /></div>
+            <div className="mt-4"><CreateInstallationForm orderId={order.id} /></div>
           )}
         </section>
       )}
@@ -60,14 +58,16 @@ export async function OrderMoney({ actor, order }: { actor: Actor; order: O }) {
             <div className="mt-4 overflow-x-auto rounded-lg border max-w-3xl" style={{ background: "var(--surface)", borderColor: "var(--line)" }}>
               <table className="w-full text-right text-sm">
                 <thead><tr className="border-b" style={{ borderColor: "var(--line)" }}>
-                  {["إيصال", "النوع", "المبلغ", "الطريقة", "التاريخ", "سجّلها"].map(h => <th key={h} className="p-2.5 font-medium whitespace-nowrap">{h}</th>)}
+                  {["إيصال", "النوع", "المبلغ", "الطريقة", "التاريخ", "سجّلها", "تأكيد الحسابات", "طباعة"].map(h => <th key={h} className="p-2.5 font-medium whitespace-nowrap">{h}</th>)}
                 </tr></thead>
                 <tbody>
                   {f.payments.map(p => (
                     <tr key={p.id} className="border-b last:border-0" style={{ borderColor: "var(--line)" }}>
-                      <td className="p-2.5">{p.receiptNo.toLocaleString("ar-EG")}</td><td className="p-2.5">{PAYMENT_KIND[p.kind]}</td>
+                      <td className="p-2.5">{idNum(p.receiptNo)}</td><td className="p-2.5">{PAYMENT_KIND[p.kind]}</td>
                       <td className="p-2.5">{egp(p.amount)}</td><td className="p-2.5">{p.method}</td>
                       <td className="p-2.5">{fmtDateTime.format(p.paidAt)}</td><td className="p-2.5">{order.names[p.byUserId] ?? "—"}</td>
+                      <td className="p-2.5">{p.confirmedAt ? "اتأكدت" : can(actor, "payment:confirm") ? <ConfirmPaymentButton orderId={order.id} paymentId={p.id} /> : "في انتظار الحسابات"}</td>
+                      <td className="p-2.5"><a href={`/print/receipt/${p.id}`} target="_blank" rel="noopener noreferrer" className="underline">إيصال</a></td>
                     </tr>
                   ))}
                 </tbody>
@@ -105,7 +105,7 @@ export async function OrderMoney({ actor, order }: { actor: Actor; order: O }) {
       {order.warranty && (
         <section className="mt-10">
           <h2 className="font-medium mb-3">الضمان</h2>
-          <p>ضمان رقم {order.warranty.number.toLocaleString("ar-EG")}: من {day(order.warranty.startDate)} لحد {day(order.warranty.endDate)} (3 شهور من تاريخ التركيب)</p>
+          <p>ضمان رقم {idNum(order.warranty.number)}: من {day(order.warranty.startDate)} لحد {day(order.warranty.endDate)} (3 شهور من تاريخ التركيب)</p>
         </section>
       )}
 

@@ -1,6 +1,6 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
-import { transitionPurchaseAction, reviewPurchaseAction, markReadyAction, cancelOrderAction } from "./actions";
+import { transitionPurchaseAction, reviewPurchaseAction, placeSupplierOrderAction, cancelOrderAction } from "./actions";
 import { PO_STATUS, type PoStatusKey } from "@/lib/labels";
 
 const input = "rounded-md border px-3 py-2.5 bg-white text-brown-900";
@@ -30,8 +30,17 @@ export function PoReviewForm({ id }: { id: string }) {
   );
 }
 
-export const MarkReadyButton = ({ orderId }: { orderId: string }) =>
-  <ActionForm action={markReadyAction.bind(null, orderId)} submit="تأكيد إن الأوردر جاهز للتركيب" className="grid" />;
+export const SupplierOrderForm = ({ id, suppliers, current }: { id: string; suppliers: { id: string; name: string }[]; current: string }) => (
+  <ActionForm action={placeSupplierOrderAction.bind(null, id)} submit="تم الطلب من المورد" className="grid gap-3 max-w-md">
+    <label className="grid gap-1 text-sm">المورد
+      <select name="supplierId" defaultValue={current} required className={input}>
+        <option value="" disabled>اختار المورد</option>
+        {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </select>
+    </label>
+    <label className="grid gap-1 text-sm">رقم الأوردر عند المورد<input name="supplierOrderNo" required dir="ltr" className={`${input} text-left`} /></label>
+  </ActionForm>
+);
 
 export const CancelOrderForm = ({ orderId }: { orderId: string }) => (
   <ActionForm action={cancelOrderAction.bind(null, orderId)} submit="إلغاء الأوردر" secondary className="grid gap-2 max-w-md">

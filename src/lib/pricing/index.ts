@@ -5,6 +5,8 @@ export interface Discount { type: DiscountType; value: number } // FIXED in EGP,
 export interface LineInput {
   widthM: number; heightM: number; quantity: number;
   pricePerM2: number; discount: Discount;
+  /** AREA (default): curtains priced per m². PIECE: maintenance / accessories priced per item (pricePerM2 is then the unit price). */
+  mode?: "AREA" | "PIECE";
 }
 export interface QuoteInput {
   lines: LineInput[];
@@ -27,9 +29,10 @@ export function applyDiscount(basePiasters: number, d: Discount): number {
 }
 
 export function calcLine(l: LineInput) {
-  if (l.widthM <= 0 || l.heightM <= 0 || l.quantity < 1) throw new Error("مقاسات أو كمية غير صحيحة");
-  const areaM2 = Math.round(l.widthM * l.heightM * l.quantity * 1000) / 1000;
-  const gross = Math.round(areaM2 * toP(l.pricePerM2));
+  const piece = l.mode === "PIECE";
+  if (l.quantity < 1 || (!piece && (l.widthM <= 0 || l.heightM <= 0))) throw new Error("مقاسات أو كمية غير صحيحة");
+  const areaM2 = piece ? 0 : Math.round(l.widthM * l.heightM * l.quantity * 1000) / 1000;
+  const gross = piece ? Math.round(l.quantity * toP(l.pricePerM2)) : Math.round(areaM2 * toP(l.pricePerM2));
   const discount = applyDiscount(gross, l.discount);
   return { areaM2, gross: toE(gross), discount: toE(discount), total: toE(gross - discount) };
 }

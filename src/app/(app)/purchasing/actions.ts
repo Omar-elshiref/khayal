@@ -21,7 +21,7 @@ const item = z.object({
 });
 const payload = z.object({
   orderId: z.string().optional(),
-  supplierId: z.string().min(1, "اختار المورد"),
+  supplierId: z.preprocess(v => (v === "" ? undefined : v), z.string().optional()),
   expectedDelivery: z.preprocess(v => (v === "" ? undefined : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "تاريخ التسليم مش صحيح").optional()),
   notes: z.string().optional(),
   items: z.array(item).min(1, "أضف صنف واحد على الأقل").max(200),
@@ -50,7 +50,7 @@ export async function savePurchaseAction(id: string, _: FormState, fd: FormData)
   try {
     const p = payload.parse(JSON.parse(String(fd.get("payload") ?? "{}")));
     savedId = await svc.savePurchaseOrder(await actor(), {
-      orderId: p.orderId ?? "", supplierId: p.supplierId, notes: p.notes,
+      orderId: p.orderId ?? "", supplierId: p.supplierId ?? null, notes: p.notes,
       expectedDelivery: p.expectedDelivery ? cairoLocalToDate(`${p.expectedDelivery}T12:00`) : null,
       items: p.items,
     }, id === "new" ? undefined : id);
@@ -70,8 +70,14 @@ export async function reviewPurchaseAction(id: string, _: FormState, fd: FormDat
   });
 }
 
-export async function markReadyAction(orderId: string, _: FormState, __: FormData) {
-  return run([`/orders/${orderId}`, "/orders"], "الأوردر بقى جاهز للتركيب", a => svc.markOrderReadyForInstall(a, orderId));
+export async function placeSupplierOrderAction(id: string, _: FormState, fd: FormData) {
+  return run([`/purchasing/${id}`, "/purchasing", "/orders"], "اتسجّل رقم أوردر المورد", a => {
+    const d = z.object({
+      supplierId: z.string().min(1, "اختار المورد"),
+      supplierOrderNo: z.string().trim().min(1, "اكتب رقم الأوردر عند المورد").max(60),
+    }).parse(Object.fromEntries(fd));
+    return svc.placeSupplierOrder(a, id, d);
+  });
 }
 
 export async function cancelOrderAction(orderId: string, _: FormState, fd: FormData) {

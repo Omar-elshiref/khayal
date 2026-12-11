@@ -5,7 +5,7 @@ import { listOrders } from "@/services/order.service";
 import { asActor } from "@/lib/actor";
 import { can } from "@/lib/rbac";
 import { ORDER_STATUS, type OrderStatusKey } from "@/lib/labels";
-import { egp } from "@/lib/format";
+import { egp, idNum } from "@/lib/format";
 import { fmtDateTime } from "@/lib/time";
 import { Badge } from "@/components/Badge";
 
@@ -38,7 +38,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <tbody>
             {rows.map(r => (
               <tr key={r.id} className="border-b last:border-0" style={{ borderColor: "var(--line)" }}>
-                <td className="p-3"><Link href={`/orders/${r.id}`} className="underline">{r.number.toLocaleString("ar-EG")}</Link></td>
+                <td className="p-3"><Link href={`/orders/${r.id}`} className="underline">{idNum(r.number)}</Link></td>
                 <td className="p-3">{r.customer.name}</td>
                 <td className="p-3">{fmtDateTime.format(r.approvedAt)}</td>
                 {seePrices && <td className="p-3">{egp(Number(r.totalPrice))}</td>}

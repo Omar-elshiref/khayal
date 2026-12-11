@@ -5,7 +5,7 @@ import { getSupplier } from "@/services/supplier.service";
 import { asActor } from "@/lib/actor";
 import { can } from "@/lib/rbac";
 import { PO_STATUS } from "@/lib/labels";
-import { egp } from "@/lib/format";
+import { egp, idNum } from "@/lib/format";
 import { Badge } from "@/components/Badge";
 import { SupplierForm } from "../SupplierForm";
 import { updateSupplierAction } from "../actions";
@@ -27,7 +27,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
         <ul className="grid gap-2">
           {s.purchaseOrders.map(p => (
             <li key={p.id} className="flex items-center justify-between rounded-md border p-3" style={{ borderColor: "var(--line)" }}>
-              <Link href={`/purchasing/${p.id}`} className="underline">طلب شراء {p.number.toLocaleString("ar-EG")}</Link>
+              <Link href={`/purchasing/${p.id}`} className="underline">طلب شراء {idNum(p.number)}</Link>
               <span>{egp(Number(p.totalCost))}</span>
               <Badge {...PO_STATUS[p.status]} />
             </li>

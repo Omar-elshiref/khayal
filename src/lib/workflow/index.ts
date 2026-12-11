@@ -71,8 +71,8 @@ export function assertTransition<S extends string>(
   machine: Machine<S>, from: S, to: S, user: UserLike,
   ctx: Record<string, any> = {}, reason?: string,
 ): Transition<S> {
-  const t = machine[from]?.find(x => x.to === to);
-  if (!t) {
+  const matches = (machine[from] ?? []).filter(x => x.to === to);
+  if (matches.length === 0) {
     // Rule 10: Admin may bypass stages, but a reason is mandatory and it is logged by the caller.
     if (user.role === "ADMIN" && can(user, "order:override-stage")) {
       if (!reason?.trim()) throw new WorkflowError("سبب تجاوز المرحلة مطلوب");
@@ -80,6 +80,8 @@ export function assertTransition<S extends string>(
     }
     throw new WorkflowError(`مفيش انتقال من ${from} إلى ${to}`);
   }
+  // The first alternative the user is allowed to use wins.
+  const t = matches.find(x => can(user, x.permission)) ?? matches[0];
   if (!can(user, t.permission)) throw new WorkflowError("FORBIDDEN");
   if (t.reasonRequired && !reason?.trim()) throw new WorkflowError("السبب مطلوب"); // Rule 6
   const blocked = t.guard?.(ctx);
@@ -94,30 +96,33 @@ export function warrantyPeriod(installedAt: Date, months = 3) {
   return { startDate: installedAt, endDate: end, months };
 }
 
-// ───────── Inspection / measurement ─────────
-// Scheduling and technician assignment are explicit operations (they derive NEW / SCHEDULED / ASSIGNED);
-// the buttons below are the remaining state changes.
+// ───────── Measurement request (curtains) / inspection (maintenance) ─────────
+// Sales deals with the customer, Purchasing arranges the technician (Khayal's own or the supplier's) and confirms the appointment.
+// Scheduling and technician assignment are explicit operations (they derive NEW / SCHEDULED / ASSIGNED).
 type I = "NEW" | "SCHEDULED" | "ASSIGNED" | "CONFIRMED" | "DONE" | "NOT_DONE" | "POSTPONED" | "CANCELLED";
 
+const iPostpone: Transition<I>[] = [
+  { to: "POSTPONED", permission: "inspection:create", reasonRequired: true },
+  { to: "POSTPONED", permission: "inspection:assign", reasonRequired: true },
+];
+const iCancel: Transition<I>[] = [
+  { to: "CANCELLED", permission: "inspection:create", reasonRequired: true },
+  { to: "CANCELLED", permission: "inspection:assign", reasonRequired: true },
+];
+
 export const inspectionMachine: Machine<I> = {
-  NEW: [{ to: "CANCELLED", permission: "inspection:create", reasonRequired: true }],
-  SCHEDULED: [
-    { to: "POSTPONED", permission: "inspection:create", reasonRequired: true },
-    { to: "CANCELLED", permission: "inspection:create", reasonRequired: true },
-  ],
-  ASSIGNED: [
-    { to: "CONFIRMED", permission: "inspection:assign" },
-    { to: "POSTPONED", permission: "inspection:create", reasonRequired: true },
-    { to: "CANCELLED", permission: "inspection:create", reasonRequired: true },
-  ],
+  NEW: [...iCancel],
+  SCHEDULED: [...iPostpone, ...iCancel],
+  ASSIGNED: [{ to: "CONFIRMED", permission: "inspection:assign" }, ...iPostpone, ...iCancel],
   CONFIRMED: [
-    { to: "DONE", permission: "inspection:execute", guard: c => (c.measurementCount > 0 ? null : "سجّل مقاس واحد على الأقل قبل إنهاء المعاينة") },
+    { to: "DONE", permission: "inspection:assign" },
+    { to: "DONE", permission: "inspection:execute" },
+    { to: "NOT_DONE", permission: "inspection:assign", reasonRequired: true },
     { to: "NOT_DONE", permission: "inspection:execute", reasonRequired: true },
-    { to: "POSTPONED", permission: "inspection:create", reasonRequired: true },
-    { to: "CANCELLED", permission: "inspection:create", reasonRequired: true },
+    ...iPostpone, ...iCancel,
   ],
-  POSTPONED: [{ to: "CANCELLED", permission: "inspection:create", reasonRequired: true }],
-  NOT_DONE: [{ to: "CANCELLED", permission: "inspection:create", reasonRequired: true }],
+  POSTPONED: [...iCancel],
+  NOT_DONE: [...iCancel],
 };
 
 // ───────── Purchase order ─────────
@@ -128,7 +133,7 @@ const cancel = { to: "CANCELLED" as const, permission: "purchase:create" as Perm
 const postpone = { to: "POSTPONED" as const, permission: "purchase:update-status" as Permission, reasonRequired: true };
 const submit: Transition<P> = {
   to: "PENDING_APPROVAL", permission: "purchase:create",
-  guard: c => (c.itemCount > 0 ? null : "أضف صنف واحد على الأقل"),
+  guard: c => (c.itemCount > 0 ? ((c.zeroCostItems ?? 0) === 0 ? null : "اكتب تكلفة لكل صنف قبل الإرسال للحسابات") : "أضف صنف واحد على الأقل"),
 };
 
 export const purchaseMachine: Machine<P> = {
@@ -142,7 +147,7 @@ export const purchaseMachine: Machine<P> = {
     cancel,
   ],
   // Rule 2: nothing is "purchased" before Accounting approves.
-  APPROVED: [{ to: "PURCHASED", permission: "purchase:update-status" }, postpone, cancel],
+  APPROVED: [{ to: "PURCHASED", permission: "purchase:update-status", guard: c => (c.hasSupplierOrder ? null : "اختار المورد واكتب رقم أوردر المورد") }, postpone, cancel],
   PURCHASED: [
     { to: "IN_PRODUCTION", permission: "purchase:update-status" },
     { to: "READY", permission: "purchase:update-status" }, postpone, cancel,
@@ -153,18 +158,21 @@ export const purchaseMachine: Machine<P> = {
 };
 
 // ───────── Installation (no partial status: either fully done, or postponed / failed with a reason and a new date) ─────────
+// Sales creates the request and agrees the date with the customer; Purchasing assigns the technician (Khayal's or the supplier's) and confirms.
 type N = "NOT_SCHEDULED" | "SCHEDULED" | "ASSIGNED" | "WAITING" | "IN_PROGRESS" | "DONE" | "POSTPONED" | "FAILED";
 
-const salesPostpone: Transition<N> = { to: "POSTPONED", permission: "installation:schedule", reasonRequired: true };
-const techFail: Transition<N> = { to: "FAILED", permission: "installation:execute", reasonRequired: true };
+const nPostpone: Transition<N>[] = [
+  { to: "POSTPONED", permission: "installation:schedule", reasonRequired: true },
+  { to: "POSTPONED", permission: "installation:assign", reasonRequired: true },
+];
+const both = (to: N, reasonRequired = false): Transition<N>[] => [
+  { to, permission: "installation:execute", reasonRequired },
+  { to, permission: "installation:assign", reasonRequired },
+];
 
 export const installationMachine: Machine<N> = {
-  SCHEDULED: [salesPostpone],
-  ASSIGNED: [{ to: "WAITING", permission: "installation:schedule" }, salesPostpone],
-  WAITING: [{ to: "IN_PROGRESS", permission: "installation:execute" }, salesPostpone, techFail],
-  IN_PROGRESS: [
-    { to: "DONE", permission: "installation:execute" },
-    techFail,
-    { to: "POSTPONED", permission: "installation:execute", reasonRequired: true },
-  ],
+  SCHEDULED: [...nPostpone],
+  ASSIGNED: [{ to: "WAITING", permission: "installation:assign" }, ...nPostpone],
+  WAITING: [...both("IN_PROGRESS"), ...nPostpone, ...both("FAILED", true)],
+  IN_PROGRESS: [...both("DONE"), ...both("FAILED", true), ...both("POSTPONED", true)],
 };

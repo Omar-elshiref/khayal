@@ -3,15 +3,18 @@ import type { Actor } from "@/lib/actor";
 import { requirePermission } from "@/lib/rbac";
 import { assertTransition, quotationMachine, WorkflowError } from "@/lib/workflow";
 import { calcQuote, type Discount } from "@/lib/pricing";
+import { randomOrderNumber } from "@/lib/order-number";
 import { notify } from "./notification.service";
+import { autoCreatePurchaseOrder } from "./purchase.service";
 
 type QStatus = Parameters<typeof assertTransition<any>>[1];
 
 export interface LineDraft {
   room: string; fabricCode: string; curtainType: string; color?: string;
-  widthM: number; heightM: number; quantity: number; pricePerM2: number; discount: Discount;
+  widthM: number; heightM: number; quantity: number; pricePerM2: number; discount: Discount; mode?: "AREA" | "PIECE";
 }
 export interface QuoteDraft {
+  kind: "CURTAINS" | "MAINTENANCE" | "ACCESSORY";
   customerId: string; inspectionId?: string | null; validUntil?: Date | null; lines: LineDraft[];
   installationCost: number; installationFree: boolean; accessoriesCost: number; transportCost: number; otherCosts: number;
   orderDiscount: Discount;
@@ -59,9 +62,9 @@ export async function getQuotation(id: string) {
   return { ...q, versions, activities: acts, names: Object.fromEntries(people.map(p => [p.id, p.name])) as Record<string, string> };
 }
 
-export async function listDoneInspections(customerId: string) {
+export async function listDoneInspections(customerId: string, type?: "INSPECTION" | "MEASUREMENT") {
   return db.inspection.findMany({
-    where: { customerId, status: "DONE" }, orderBy: { completedAt: "desc" },
+    where: { customerId, status: "DONE", ...(type ? { type } : {}) }, orderBy: { completedAt: "desc" },
     include: { measurements: { orderBy: { id: "asc" } } },
   });
 }
@@ -74,12 +77,15 @@ export async function saveQuotation(actor: Actor, draft: QuoteDraft, id?: string
   if (draft.lines.length === 0) throw new WorkflowError("أضف ستارة واحدة على الأقل");
 
   const customerId = existing?.customerId ?? draft.customerId;
+  const kind = existing?.kind ?? draft.kind;
+  if (existing && draft.kind !== existing.kind) throw new WorkflowError("نوع العرض ما ينفعش يتغيّر");
+  const mode: "AREA" | "PIECE" = kind === "CURTAINS" ? "AREA" : "PIECE";
   const inspectionId = existing ? existing.inspectionId : draft.inspectionId ?? null;
   if (!existing && !(await db.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) throw new WorkflowError("اختار العميل");
 
   const credit = await inspectionCreditFor(inspectionId, customerId);
   const t = calcQuote({
-    lines: draft.lines.map(l => ({ widthM: l.widthM, heightM: l.heightM, quantity: l.quantity, pricePerM2: l.pricePerM2, discount: l.discount })),
+    lines: draft.lines.map(l => ({ widthM: mode === "PIECE" ? 1 : l.widthM, heightM: mode === "PIECE" ? 1 : l.heightM, quantity: l.quantity, pricePerM2: l.pricePerM2, discount: l.discount, mode })),
     installationCost: draft.installationCost, installationFree: draft.installationFree,
     accessoriesCost: draft.accessoriesCost, transportCost: draft.transportCost, otherCosts: draft.otherCosts,
     orderDiscount: draft.orderDiscount, inspectionCredit: credit,
@@ -91,8 +97,8 @@ export async function saveQuotation(actor: Actor, draft: QuoteDraft, id?: string
   const lineRows = draft.lines.map((l, i) => {
     const f = byCode.get(l.fabricCode.toLowerCase());
     return {
-      position: i + 1, room: l.room, fabricId: f?.id ?? null, fabricCode: l.fabricCode, curtainType: l.curtainType, color: l.color || null,
-      widthM: l.widthM, heightM: l.heightM, quantity: l.quantity, areaM2: t.lines[i].areaM2, pricePerM2: l.pricePerM2,
+      position: i + 1, mode, room: l.room, fabricId: f?.id ?? null, fabricCode: l.fabricCode || "—", curtainType: l.curtainType || "—", color: l.color || null,
+      widthM: mode === "PIECE" ? 1 : l.widthM, heightM: mode === "PIECE" ? 1 : l.heightM, quantity: l.quantity, areaM2: t.lines[i].areaM2, pricePerM2: l.pricePerM2,
       costPerM2: f ? Number(f.costPerM2) : 0, discountType: l.discount.type, discountValue: l.discount.value, lineTotal: t.lines[i].total,
     };
   });
@@ -113,7 +119,7 @@ export async function saveQuotation(actor: Actor, draft: QuoteDraft, id?: string
     await log(actor, existing.id, "update", { note: `الإجمالي ${t.grandTotal}` });
     return existing.id;
   }
-  const q = await db.quotation.create({ data: { ...data, customerId, inspectionId, salesRepId: actor.id, lines: { create: lineRows } } });
+  const q = await db.quotation.create({ data: { ...data, kind, customerId, inspectionId, salesRepId: actor.id, lines: { create: lineRows } } });
   await log(actor, q.id, "create", { to: "DRAFT", note: `الإجمالي ${t.grandTotal}` });
   return q.id;
 }
@@ -152,6 +158,9 @@ export async function recordCustomerDecision(actor: Actor, id: string, decision:
   await move(actor, id, CUSTOMER[decision], { decisionVia: via?.trim() }, reason, {
     customerDecisionAt: new Date(), customerDecisionVia: via?.trim() || null,
   });
+  if (decision === "APPROVED") {
+    try { await convertToOrder(actor, id); } catch { /* stays "customer approved": the manual convert button is still there */ }
+  }
 }
 
 const REVISABLE = ["ACCOUNTING_REJECTED", "ACCOUNTING_CHANGES_REQUESTED", "CUSTOMER_CHANGES_REQUESTED"];
@@ -180,20 +189,38 @@ export async function newVersion(actor: Actor, id: string, changeNote: string) {
   return n.id;
 }
 
+async function freeOrderNumber() {
+  for (let i = 0; i < 40; i++) {
+    const n = randomOrderNumber();
+    if (!(await db.order.findUnique({ where: { number: n }, select: { id: true } }))) return n;
+  }
+  throw new WorkflowError("مفيش أرقام أوردرات فاضية");
+}
+
 export async function convertToOrder(actor: Actor, id: string) {
   requirePermission(actor, "order:convert");
   const q = await load(id);
   assertTransition(quotationMachine as any, q.status as any, "CONVERTED", actor, { accountingApproved: q.approvals.some(a => a.decision === "APPROVED") });
   if (q.grandTotal == null) throw new WorkflowError("إجمالي العرض مش محسوب");
-  const order = await db.$transaction(async tx => {
-    const o = await tx.order.create({
-      data: { customerId: q.customerId, quotationId: q.id, salesRepId: q.salesRepId, totalPrice: q.grandTotal!, approvedAt: q.customerDecisionAt ?? new Date(), approvalVia: q.customerDecisionVia },
-    });
-    await tx.quotation.update({ where: { id }, data: { status: "CONVERTED" } });
-    await tx.activity.create({ data: { entity: "quotation", entityId: id, userId: actor.id, action: "transition", fromState: q.status, toState: "CONVERTED", orderId: o.id } });
-    await tx.activity.create({ data: { entity: "order", entityId: o.id, orderId: o.id, userId: actor.id, action: "create", toState: "NEW", note: `من عرض سعر ${q.number} نسخة ${q.version}` } });
-    return o;
-  });
-  for (const u of await usersWithRole("PURCHASING")) await notify(u.id, `أوردر جديد رقم ${order.number} جاهز لطلب الشراء`, `/orders/${order.id}`);
+  let order!: { id: string; number: number };
+  for (let attempt = 0; ; attempt++) {
+    const number = await freeOrderNumber();
+    try {
+      order = await db.$transaction(async tx => {
+        const o = await tx.order.create({
+          data: { number, kind: q.kind, customerId: q.customerId, quotationId: q.id, salesRepId: q.salesRepId, totalPrice: q.grandTotal!, approvedAt: q.customerDecisionAt ?? new Date(), approvalVia: q.customerDecisionVia },
+        });
+        await tx.quotation.update({ where: { id }, data: { status: "CONVERTED" } });
+        await tx.activity.create({ data: { entity: "quotation", entityId: id, userId: actor.id, action: "transition", fromState: q.status, toState: "CONVERTED", orderId: o.id } });
+        await tx.activity.create({ data: { entity: "order", entityId: o.id, orderId: o.id, userId: actor.id, action: "create", toState: "NEW", note: `من عرض سعر ${q.number} نسخة ${q.version}` } });
+        return o;
+      });
+      break;
+    } catch (e: any) {
+      if (e?.code === "P2002" && attempt < 3) continue; // the same number was taken a moment ago: draw another
+      throw e;
+    }
+  }
+  await autoCreatePurchaseOrder(actor, order.id);
   return order;
 }

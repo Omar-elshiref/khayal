@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/actor";
-import { requirePermission } from "@/lib/rbac";
+import { can, requirePermission } from "@/lib/rbac";
 import { assertTransition, orderMachine, warrantyPeriod, WorkflowError } from "@/lib/workflow";
 import { remaining as calcRemaining, sumMoney, subMoney } from "@/lib/pricing";
 import { notify } from "./notification.service";
@@ -26,7 +26,7 @@ export async function orderFinancials(orderId: string) {
   const actualCost = sumMoney([purchaseCost, expensesTotal]);
   const actualProfit = subMoney(total, actualCost);
   return {
-    payments: o.payments.map(p => ({ id: p.id, kind: p.kind, amount: Number(p.amount), method: p.method, receiptNo: p.receiptNo, byUserId: p.byUserId, paidAt: p.paidAt })),
+    payments: o.payments.map(p => ({ id: p.id, kind: p.kind, amount: Number(p.amount), method: p.method, receiptNo: p.receiptNo, byUserId: p.byUserId, paidAt: p.paidAt, confirmedAt: p.confirmedAt })),
     expenses: o.expenses.map(e => ({ id: e.id, kind: e.kind, amount: Number(e.amount), note: e.note, createdAt: e.createdAt })),
     total, paid, remaining, fabricCostEstimate, purchaseCost, expensesTotal, actualCost,
     expectedProfit: subMoney(total, fabricCostEstimate), actualProfit,
@@ -43,9 +43,14 @@ export async function recordPayment(actor: Actor, orderId: string, d: { kind: "D
   const f = await orderFinancials(orderId);
   if (!f) throw new WorkflowError("الأوردر مش موجود");
   if (d.amount > f.remaining) throw new WorkflowError(`المبلغ أكبر من المتبقي (${f.remaining}). راجع الرقم.`);
-  const p = await db.payment.create({ data: { orderId, kind: d.kind, amount: d.amount, method: d.method, byUserId: actor.id } });
+  // Purchasing collects; Accounting confirms. Accounting's own entries are confirmed on the spot.
+  const selfConfirm = can(actor, "payment:confirm");
+  const p = await db.payment.create({ data: { orderId, kind: d.kind, amount: d.amount, method: d.method, byUserId: actor.id, ...(selfConfirm ? { confirmedAt: new Date(), confirmedById: actor.id } : {}) } });
   await db.activity.create({ data: { entity: "payment", entityId: p.id, orderId, userId: actor.id, action: "create", note: `${d.amount} ج.م — ${d.method} — إيصال ${p.receiptNo}` } });
-  if (o.salesRepId !== actor.id) await notify(o.salesRepId, `اتسجّلت دفعة على أوردر ${o.number}`, `/orders/${orderId}`);
+  const accounting = (await db.user.findMany({ where: { role: "ACCOUNTING", active: true }, select: { id: true } })).map(u => u.id);
+  for (const uid of new Set([o.salesRepId, ...accounting])) {
+    if (uid !== actor.id) await notify(uid, `اتسجّلت دفعة ${d.amount} ج.م على أوردر ${o.number}${selfConfirm ? "" : " — محتاجة تأكيد الحسابات"}`, `/orders/${orderId}`);
+  }
   return p;
 }
 
@@ -57,6 +62,15 @@ export async function recordExpense(actor: Actor, orderId: string, d: { kind: "I
   await db.activity.create({ data: { entity: "expense", entityId: e.id, orderId, userId: actor.id, action: "create", note: `${d.kind} ${d.amount} ج.م${d.note ? ` — ${d.note}` : ""}` } });
 }
 
+export async function confirmPayment(actor: Actor, paymentId: string) {
+  requirePermission(actor, "payment:confirm");
+  const p = await db.payment.findUnique({ where: { id: paymentId } });
+  if (!p) throw new WorkflowError("الدفعة مش موجودة");
+  if (p.confirmedAt) return;
+  await db.payment.update({ where: { id: paymentId }, data: { confirmedAt: new Date(), confirmedById: actor.id } });
+  await db.activity.create({ data: { entity: "payment", entityId: paymentId, orderId: p.orderId, userId: actor.id, action: "confirm", note: `تأكيد استلام ${Number(p.amount)} ج.م — إيصال ${p.receiptNo}` } });
+}
+
 /** Rule 4: closing needs a completed installation and a settled balance — or an Admin exception with a reason. Starts the 3-month warranty. */
 export async function closeOrder(actor: Actor, orderId: string, exceptionReason?: string) {
   requirePermission(actor, "order:close");
@@ -64,6 +78,8 @@ export async function closeOrder(actor: Actor, orderId: string, exceptionReason?
   if (!o) throw new WorkflowError("الأوردر مش موجود");
   const f = await orderFinancials(orderId);
   if (!f) throw new WorkflowError("الأوردر مش موجود");
+  const unconfirmed = await db.payment.count({ where: { orderId, confirmedAt: null } });
+  if (unconfirmed > 0) throw new WorkflowError(`فيه ${unconfirmed} دفعة لسه ما اتأكدتش استلامها. أكّدها الأول.`);
   const done = o.installations[0];
   if (!done?.finishedAt) throw new WorkflowError("التركيب لسه ما اتأكدش");
 
@@ -95,6 +111,10 @@ export async function financeDashboard() {
     db.purchaseOrder.findMany({ where: { status: { notIn: ["CANCELLED", "DRAFT", "REJECTED", "CHANGES_REQUESTED"] }, order: { status: { not: "CANCELLED" } } }, select: { totalCost: true } }),
     db.expense.findMany({ where: { order: { status: { not: "CANCELLED" } } }, select: { amount: true } }),
   ]);
+  const pendingConfirm = await db.payment.findMany({
+    where: { confirmedAt: null }, orderBy: { paidAt: "asc" }, take: 30,
+    include: { order: { select: { id: true, number: true, customer: { select: { name: true } } } } },
+  });
   const rows = orders.map(o => {
     const paid = sumMoney(o.payments.map(p => Number(p.amount)));
     return { id: o.id, number: o.number, status: o.status, customer: o.customer.name, total: Number(o.totalPrice), paid, remaining: subMoney(Number(o.totalPrice), paid) };
@@ -105,6 +125,7 @@ export async function financeDashboard() {
   const expenses = sumMoney(expRows.map(e => Number(e.amount)));
   return {
     pendingQuotations, pendingPurchases,
+    pendingConfirm: pendingConfirm.map(p => ({ id: p.id, receiptNo: p.receiptNo, amount: Number(p.amount), method: p.method, orderId: p.order.id, orderNumber: p.order.number, customer: p.order.customer.name })),
     needsReview: rows.filter(r => r.status === "PENDING_COLLECTION"),
     receivables: rows.filter(r => r.remaining > 0).sort((a, b) => b.remaining - a.remaining).slice(0, 50),
     recent: recent.map(p => ({ id: p.id, receiptNo: p.receiptNo, amount: Number(p.amount), method: p.method, kind: p.kind, paidAt: p.paidAt, orderId: p.order.id, orderNumber: p.order.number, customer: p.order.customer.name })),

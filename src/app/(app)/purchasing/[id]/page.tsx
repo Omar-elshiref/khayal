@@ -7,10 +7,12 @@ import { can } from "@/lib/rbac";
 import { purchaseMachine } from "@/lib/workflow";
 import { PO_STATUS, type PoStatusKey } from "@/lib/labels";
 import { describeActivity } from "@/lib/timeline";
-import { egp } from "@/lib/format";
+import { egp, idNum } from "@/lib/format";
 import { fmtDateTime } from "@/lib/time";
+import { PrintLink } from "@/components/print/PrintLink";
 import { Badge } from "@/components/Badge";
-import { PoTransitionForm, PoReviewForm } from "../Panels";
+import { listSuppliers } from "@/services/supplier.service";
+import { PoTransitionForm, PoReviewForm, SupplierOrderForm } from "../Panels";
 
 export const dynamic = "force-dynamic";
 
@@ -28,19 +30,22 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
   const S = po.status as PoStatusKey;
   const reviewing = S === "PENDING_APPROVAL" && can(actor, "purchase:review");
   const buttons = (purchaseMachine[S] ?? []).filter(t =>
-    can(actor, t.permission) && !(S === "PENDING_APPROVAL" && t.permission === "purchase:review"));
+    can(actor, t.permission) && t.to !== "PURCHASED" && !(S === "PENDING_APPROVAL" && t.permission === "purchase:review"));
+  const suppliers = S === "APPROVED" && can(actor, "purchase:update-status") ? (await listSuppliers()).map(s => ({ id: s.id, name: s.name })) : [];
   const editable = ["DRAFT", "CHANGES_REQUESTED", "REJECTED"].includes(S) && can(actor, "purchase:create");
   const lastReason = [...po.approvals].reverse().find(a => a.reason);
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-3xl">طلب شراء رقم {po.number.toLocaleString("ar-EG")}</h1>
+        <h1 className="font-display text-3xl">طلب شراء رقم {idNum(po.number)}</h1>
         <Badge {...PO_STATUS[S]} />
+        <PrintLink href={`/print/purchase/${po.id}`} label="أمر الشراء" />
       </div>
       <dl className="mt-5 grid gap-x-10 gap-y-2 sm:grid-cols-2 max-w-3xl">
-        <div><dt className="text-sm opacity-60">الأوردر</dt><dd><Link className="underline" href={`/orders/${po.order.id}`}>رقم {po.order.number.toLocaleString("ar-EG")}</Link> · {po.order.customer.name}</dd></div>
-        <div><dt className="text-sm opacity-60">المورد</dt><dd>{po.supplier.name}</dd></div>
+        <div><dt className="text-sm opacity-60">الأوردر</dt><dd><Link className="underline" href={`/orders/${po.order.id}`}>رقم {idNum(po.order.number)}</Link> · {po.order.customer.name}</dd></div>
+        <div><dt className="text-sm opacity-60">المورد</dt><dd>{po.supplier?.name ?? "لسه ما اتحددش"}</dd></div>
+        {po.supplierOrderNo && <div><dt className="text-sm opacity-60">رقم الأوردر عند المورد</dt><dd dir="ltr">{po.supplierOrderNo}</dd></div>}
         <div><dt className="text-sm opacity-60">تاريخ الطلب</dt><dd>{day(po.createdAt)}</dd></div>
         <div><dt className="text-sm opacity-60">التسليم المتوقع</dt><dd>{day(po.expectedDelivery)}</dd></div>
         <div><dt className="text-sm opacity-60">تاريخ الشراء الفعلي</dt><dd>{day(po.purchasedAt)}</dd></div>
@@ -75,6 +80,7 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
 
       <section className="mt-10 grid gap-8">
         {editable && <Link href={`/purchasing/${po.id}/edit`} className="justify-self-start rounded-md border border-brown-900 px-4 py-2">تعديل الطلب</Link>}
+        {S === "APPROVED" && can(actor, "purchase:update-status") && <div><h2 className="font-medium mb-3">الطلب من المورد</h2><SupplierOrderForm id={po.id} suppliers={suppliers} current={po.supplierId ?? ""} /></div>}
         {reviewing && <div><h2 className="font-medium mb-3">مراجعة الحسابات</h2><PoReviewForm id={po.id} /></div>}
         {buttons.length > 0 && (
           <div><h2 className="font-medium mb-3">الإجراءات</h2>

@@ -25,3 +25,5 @@ export function toCairoLocalInput(date: Date): string {
 }
 
 export const fmtDateTime = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short", timeZone: TZ });
+
+export const fmtDate = new Intl.DateTimeFormat("ar-EG", { dateStyle: "long", timeZone: TZ });

@@ -1,6 +1,6 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
-import { recordPaymentAction, recordExpenseAction, closeOrderAction, createTicketAction, closeTicketAction } from "../../finance/actions";
+import { recordPaymentAction, recordExpenseAction, closeOrderAction, createTicketAction, closeTicketAction, confirmPaymentAction } from "../../finance/actions";
 import { createInstallationAction } from "../../installations/actions";
 import { PAYMENT_KIND, PAYMENT_METHODS, EXPENSE_KIND, TICKET_KIND } from "@/lib/labels";
 
@@ -45,16 +45,11 @@ export const CloseOrderForm = ({ orderId, remaining, isAdmin }: { orderId: strin
   </ActionForm>
 );
 
-export const CreateInstallationForm = ({ orderId, technicians }: { orderId: string; technicians: { id: string; name: string }[] }) => (
+export const CreateInstallationForm = ({ orderId }: { orderId: string }) => (
   <ActionForm action={createInstallationAction.bind(null, orderId)} submit="إنشاء طلب التركيب" className="grid gap-3 max-w-md">
-    <label className="grid gap-1 text-sm">الموعد المتفق عليه مع العميل (بتوقيت مصر)<input type="datetime-local" name="scheduledAt" className={input} /></label>
-    <label className="grid gap-1 text-sm">الفني
-      <select name="technicianId" defaultValue="" className={input}>
-        <option value="">بدون إسناد دلوقتي</option>
-        {technicians.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-      </select>
-    </label>
+    <label className="grid gap-1 text-sm">الموعد المتفق عليه مع العميل (بتوقيت مصر)<input type="datetime-local" name="scheduledAt" required className={input} /></label>
     <textarea name="notes" rows={2} placeholder="ملاحظات التركيب" className={input} />
+    <p className="text-sm opacity-70">الطلب هيروح لمدير المشتريات يحدد الفني ويأكد الموعد.</p>
   </ActionForm>
 );
 
@@ -69,4 +64,8 @@ export const TicketForm = ({ orderId }: { orderId: string }) => (
 
 export const CloseTicketButton = ({ orderId, ticketId }: { orderId: string; ticketId: string }) => (
   <ActionForm action={closeTicketAction.bind(null, orderId, ticketId)} submit="قفل" secondary className="grid" />
+);
+
+export const ConfirmPaymentButton = ({ orderId, paymentId }: { orderId: string; paymentId: string }) => (
+  <ActionForm action={confirmPaymentAction.bind(null, orderId, paymentId)} submit="تأكيد الاستلام" secondary className="grid" />
 );

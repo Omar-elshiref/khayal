@@ -46,3 +46,12 @@ describe("money helpers", () => {
     expect(subMoney(1000.1, 400.05)).toBe(600.05);
   });
 });
+
+describe("piece-priced lines (maintenance / accessories)", () => {
+  it("quantity × unit price with discount, no area", () => {
+    const r = calcLine({ widthM: 0, heightM: 0, quantity: 3, pricePerM2: 50, discount: { type: "PERCENT", value: 10 }, mode: "PIECE" });
+    expect(r.areaM2).toBe(0);
+    expect(r.gross).toBe(150);
+    expect(r.total).toBe(135);
+  });
+});

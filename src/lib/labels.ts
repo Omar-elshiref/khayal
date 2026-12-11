@@ -1,15 +1,17 @@
 export const INSPECTION_STATUS = {
-  NEW: { label: "جديد", tone: "bg-gold-100 text-brown-900" },
-  SCHEDULED: { label: "تم تحديد الموعد", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
-  ASSIGNED: { label: "تم إسناده للفني", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  NEW: { label: "جديد (من غير موعد)", tone: "bg-gold-100 text-brown-900" },
+  SCHEDULED: { label: "عند مدير المشتريات", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  ASSIGNED: { label: "تم تحديد الفني", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
   CONFIRMED: { label: "تم تأكيد الموعد", tone: "bg-[#dcefe2] text-[#245a35]" },
-  DONE: { label: "تم التنفيذ", tone: "bg-ok text-white" },
-  NOT_DONE: { label: "لم يتم التنفيذ", tone: "bg-danger text-white" },
+  DONE: { label: "تمت الزيارة", tone: "bg-ok text-white" },
+  NOT_DONE: { label: "لم تتم الزيارة", tone: "bg-danger text-white" },
   POSTPONED: { label: "مؤجل", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
   CANCELLED: { label: "ملغي", tone: "bg-brown-700 text-gold-100" },
 } as const;
 
-export const INSPECTION_TYPE = { INSPECTION: "معاينة", MEASUREMENT: "رفع مقاسات" } as const;
+export const INSPECTION_TYPE = { INSPECTION: "معاينة (صيانة)", MEASUREMENT: "رفع مقاسات (ستائر)" } as const;
+export const JOB_KIND = { CURTAINS: "ستائر", MAINTENANCE: "صيانة", ACCESSORY: "قطعة إكسسوار" } as const;
+export type JobKindKey = keyof typeof JOB_KIND;
 
 export type InspectionStatusKey = keyof typeof INSPECTION_STATUS;
 
@@ -31,13 +33,13 @@ export type QuotationStatusKey = keyof typeof QUOTATION_STATUS;
 
 export const ORDER_STATUS = {
   NEW: { label: "جديد", tone: "bg-gold-100 text-brown-900" },
-  AWAITING_PURCHASE_APPROVAL: { label: "بانتظار موافقة الشراء", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
-  PURCHASE_APPROVED: { label: "اتعتمد الشراء", tone: "bg-[#dcefe2] text-[#245a35]" },
-  ORDERED_FROM_SUPPLIER: { label: "عند المورد", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
-  IN_PRODUCTION: { label: "قيد التصنيع", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
-  READY_TO_RECEIVE: { label: "جاهز للاستلام", tone: "bg-[#dcefe2] text-[#245a35]" },
+  AWAITING_PURCHASE_APPROVAL: { label: "أمر الشراء عند الحسابات", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
+  PURCHASE_APPROVED: { label: "اتعتمد أمر الشراء", tone: "bg-[#dcefe2] text-[#245a35]" },
+  ORDERED_FROM_SUPPLIER: { label: "تم الطلب من المورد", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  IN_PRODUCTION: { label: "جاري التصنيع", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  READY_TO_RECEIVE: { label: "تم التصنيع", tone: "bg-[#dcefe2] text-[#245a35]" },
   RECEIVED: { label: "تم الاستلام", tone: "bg-[#dcefe2] text-[#245a35]" },
-  READY_FOR_INSTALL: { label: "جاهز للتركيب", tone: "bg-ok text-white" },
+  READY_FOR_INSTALL: { label: "تم التصنيع — جاهز للتركيب", tone: "bg-ok text-white" },
   INSTALL_SCHEDULED: { label: "تم تحديد التركيب", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
   INSTALLING: { label: "جاري التركيب", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
   INSTALLED: { label: "تم التركيب", tone: "bg-[#dcefe2] text-[#245a35]" },
@@ -51,13 +53,13 @@ export type OrderStatusKey = keyof typeof ORDER_STATUS;
 export const PO_STATUS = {
   DRAFT: { label: "مسودة", tone: "bg-gold-100 text-brown-900" },
   PENDING_APPROVAL: { label: "في انتظار الحسابات", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
-  APPROVED: { label: "معتمد - بانتظار الشراء", tone: "bg-[#dcefe2] text-[#245a35]" },
+  APPROVED: { label: "معتمد - بانتظار الطلب من المورد", tone: "bg-[#dcefe2] text-[#245a35]" },
   REJECTED: { label: "رفضته الحسابات", tone: "bg-danger text-white" },
   CHANGES_REQUESTED: { label: "الحسابات طلبت تعديل", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
   AWAITING_PURCHASE: { label: "بانتظار الشراء", tone: "bg-[#dcefe2] text-[#245a35]" },
-  PURCHASED: { label: "تم الشراء من المورد", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
-  IN_PRODUCTION: { label: "قيد التصنيع / التجهيز", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
-  READY: { label: "جاهز للاستلام", tone: "bg-[#dcefe2] text-[#245a35]" },
+  PURCHASED: { label: "تم الطلب من المورد", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  IN_PRODUCTION: { label: "جاري التصنيع", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  READY: { label: "تم التصنيع", tone: "bg-[#dcefe2] text-[#245a35]" },
   RECEIVED: { label: "تم الاستلام", tone: "bg-ok text-white" },
   POSTPONED: { label: "مؤجل", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
   CANCELLED: { label: "ملغي", tone: "bg-brown-700 text-gold-100" },
@@ -66,9 +68,9 @@ export type PoStatusKey = keyof typeof PO_STATUS;
 
 export const INSTALL_STATUS = {
   NOT_SCHEDULED: { label: "لم يتم تحديد موعد", tone: "bg-gold-100 text-brown-900" },
-  SCHEDULED: { label: "تم تحديد الموعد", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
-  ASSIGNED: { label: "تم إسناد المهمة للفني", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
-  WAITING: { label: "في انتظار التنفيذ", tone: "bg-[#dcefe2] text-[#245a35]" },
+  SCHEDULED: { label: "عند مدير المشتريات", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  ASSIGNED: { label: "تم تحديد الفني", tone: "bg-[#e3ecf5] text-[#1f3d5a]" },
+  WAITING: { label: "تم تأكيد الموعد", tone: "bg-[#dcefe2] text-[#245a35]" },
   IN_PROGRESS: { label: "جاري التركيب", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
   DONE: { label: "تم التركيب", tone: "bg-ok text-white" },
   POSTPONED: { label: "مؤجل", tone: "bg-[#f6e7c8] text-[#6b4a0f]" },
@@ -80,3 +82,6 @@ export const PAYMENT_KIND = { DEPOSIT: "دفعة مقدمة", INSTALLMENT: "دف
 export const PAYMENT_METHODS = ["كاش", "تحويل بنكي", "إنستاباي", "فودافون كاش", "شيك", "فيزا"] as const;
 export const EXPENSE_KIND = { INSTALLATION: "تركيب", TRANSPORT: "نقل", OTHER: "مصروفات أخرى" } as const;
 export const TICKET_KIND = { MAINTENANCE: "صيانة", COMPLAINT: "شكوى" } as const;
+
+export const REQUEST_KIND_LABEL = { CURTAINS: "ستائر", MAINTENANCE: "صيانة", ACCESSORY: "قطعة إكسسوار" } as const;
+export type RequestKindKey = keyof typeof REQUEST_KIND_LABEL;

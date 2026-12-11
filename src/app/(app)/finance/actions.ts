@@ -59,3 +59,7 @@ export async function createTicketAction(orderId: string, _: FormState, fd: Form
 export async function closeTicketAction(orderId: string, ticketId: string, _: FormState, __: FormData) {
   return run(orderId, "اتقفل", a => svc.closeTicket(a, ticketId));
 }
+
+export async function confirmPaymentAction(orderId: string, paymentId: string, _: FormState, __: FormData) {
+  return run(orderId, "اتأكد استلام الدفعة", a => svc.confirmPayment(a, paymentId));
+}

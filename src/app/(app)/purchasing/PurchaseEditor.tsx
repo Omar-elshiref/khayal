@@ -29,7 +29,7 @@ export function PurchaseEditor({ poId, orderId, suppliers, initial }: {
       <section className="grid gap-4 max-w-xl">
         <label className="grid gap-1">المورد
           <select value={x.supplierId} onChange={e => setX({ ...x, supplierId: e.target.value })} className={input}>
-            <option value="" disabled>اختار المورد</option>
+            <option value="">لسه ما اتحددش</option>
             {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>

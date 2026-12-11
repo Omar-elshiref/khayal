@@ -5,7 +5,7 @@ import { listPurchaseOrders } from "@/services/purchase.service";
 import { asActor } from "@/lib/actor";
 import { can } from "@/lib/rbac";
 import { PO_STATUS, type PoStatusKey } from "@/lib/labels";
-import { egp } from "@/lib/format";
+import { egp, idNum } from "@/lib/format";
 import { fmtDateTime } from "@/lib/time";
 import { Badge } from "@/components/Badge";
 
@@ -36,10 +36,10 @@ export default async function PurchasingPage({ searchParams }: { searchParams: P
           <tbody>
             {rows.map(r => (
               <tr key={r.id} className="border-b last:border-0" style={{ borderColor: "var(--line)" }}>
-                <td className="p-3"><Link href={`/purchasing/${r.id}`} className="underline">{r.number.toLocaleString("ar-EG")}</Link></td>
-                <td className="p-3">{r.order.number.toLocaleString("ar-EG")}</td>
+                <td className="p-3"><Link href={`/purchasing/${r.id}`} className="underline">{idNum(r.number)}</Link></td>
+                <td className="p-3">{idNum(r.order.number)}</td>
                 <td className="p-3">{r.order.customer.name}</td>
-                <td className="p-3">{r.supplier.name}</td>
+                <td className="p-3">{r.supplier?.name ?? "—"}</td>
                 <td className="p-3">{egp(Number(r.totalCost))}</td>
                 <td className="p-3">{r.expectedDelivery ? fmtDateTime.format(r.expectedDelivery).split("،")[0] : "—"}</td>
                 <td className="p-3"><Badge {...PO_STATUS[r.status]} /></td>

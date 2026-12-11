@@ -1,3 +1,4 @@
+import { idNum } from "@/lib/format";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/services/auth.service";
@@ -14,15 +15,15 @@ export default async function InspectionsPage({ searchParams }: { searchParams: 
   const me = await getCurrentUser();
   if (!me) redirect("/login");
   const actor = asActor(me);
-  if (!can(actor, "inspection:create") && !can(actor, "inspection:execute")) redirect("/dashboard");
+  if (!can(actor, "inspection:create") && !can(actor, "inspection:assign") && !can(actor, "inspection:execute")) redirect("/dashboard");
   const { status } = await searchParams;
   const rows = await listInspections(actor, status && status in INSPECTION_STATUS ? status : undefined);
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <h1 className="font-display text-3xl">المعاينات</h1>
+        <h1 className="font-display text-3xl">طلبات رفع المقاسات والمعاينة</h1>
         {can(actor, "inspection:create") && (
-          <Link href="/inspections/new" className="rounded-md bg-brown-900 text-gold-500 px-4 py-2 hover:bg-brown-800">طلب معاينة جديد</Link>
+          <Link href="/inspections/new" className="rounded-md bg-brown-900 text-gold-500 px-4 py-2 hover:bg-brown-800">طلب جديد</Link>
         )}
       </div>
       <div className="mt-5 flex flex-wrap gap-2 text-sm">
@@ -39,7 +40,7 @@ export default async function InspectionsPage({ searchParams }: { searchParams: 
           <tbody>
             {rows.map(r => (
               <tr key={r.id} className="border-b last:border-0" style={{ borderColor: "var(--line)" }}>
-                <td className="p-3"><Link href={`/inspections/${r.id}`} className="underline">{r.number.toLocaleString("ar-EG")}</Link></td>
+                <td className="p-3"><Link href={`/inspections/${r.id}`} className="underline">{idNum(r.number)}</Link></td>
                 <td className="p-3">{r.customer.name}</td>
                 <td className="p-3">{INSPECTION_TYPE[r.type]}</td>
                 <td className="p-3">{r.scheduledAt ? fmtDateTime.format(r.scheduledAt) : "—"}</td>

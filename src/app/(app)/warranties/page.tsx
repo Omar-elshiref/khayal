@@ -1,3 +1,4 @@
+import { idNum } from "@/lib/format";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/services/auth.service";
@@ -32,8 +33,8 @@ export default async function WarrantiesPage() {
               const state = left < 0 ? { t: "انتهى", c: "opacity-60" } : left <= 30 ? { t: `ينتهي خلال ${left.toLocaleString("ar-EG")} يوم`, c: "text-warn font-medium" } : { t: `ساري (${left.toLocaleString("ar-EG")} يوم)`, c: "text-ok" };
               return (
                 <tr key={w.id} className="border-b last:border-0" style={{ borderColor: "var(--line)" }}>
-                  <td className="p-3">{w.number.toLocaleString("ar-EG")}</td>
-                  <td className="p-3"><Link href={`/orders/${w.order.id}`} className="underline">{w.order.number.toLocaleString("ar-EG")}</Link></td>
+                  <td className="p-3">{idNum(w.number)}</td>
+                  <td className="p-3"><Link href={`/orders/${w.order.id}`} className="underline">{idNum(w.order.number)}</Link></td>
                   <td className="p-3">{w.order.customer.name} · <span dir="ltr">{w.order.customer.phone}</span></td>
                   <td className="p-3">{day(w.startDate)}</td><td className="p-3">{day(w.endDate)}</td>
                   <td className={`p-3 ${state.c}`}>{state.t}</td>

@@ -8,15 +8,17 @@ import { asActor } from "@/lib/actor";
 import { can } from "@/lib/rbac";
 import { toCairoLocalInput } from "@/lib/time";
 import { emptyInitial, emptyLine } from "@/lib/quotation-ui";
-import { INSPECTION_TYPE } from "@/lib/labels";
+import { INSPECTION_TYPE, REQUEST_KIND_LABEL, type RequestKindKey } from "@/lib/labels";
 import { QuotationEditor } from "../QuotationEditor";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewQuotation({ searchParams }: { searchParams: Promise<{ customer?: string; inspection?: string }> }) {
+const box = "block rounded-md border p-4 hover:bg-gold-100 hover:text-brown-900";
+
+export default async function NewQuotation({ searchParams }: { searchParams: Promise<{ customer?: string; kind?: string; inspection?: string }> }) {
   const me = await getCurrentUser();
   if (!me || !can(asActor(me), "quotation:create")) redirect("/quotations");
-  const { customer: customerId, inspection } = await searchParams;
+  const { customer: customerId, kind: k, inspection } = await searchParams;
 
   if (!customerId) {
     const customers = await db.customer.findMany({ orderBy: { createdAt: "desc" }, take: 500, select: { id: true, name: true, phone: true } });
@@ -38,41 +40,59 @@ export default async function NewQuotation({ searchParams }: { searchParams: Pro
 
   const customer = await db.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true } });
   if (!customer) redirect("/quotations/new");
-  const done = await listDoneInspections(customerId);
 
-  if (!inspection && done.length > 0) {
+  if (!k || !(k in REQUEST_KIND_LABEL)) {
     return (
       <>
         <h1 className="font-display text-3xl">عرض سعر لـ {customer.name}</h1>
-        <p className="mt-2 opacity-70">اختار المعاينة اللي هتبني عليها العرض عشان المقاسات تتنقل لوحدها.</p>
+        <p className="mt-2 opacity-70">العرض ده لإيه؟</p>
+        <ul className="mt-6 grid gap-3 max-w-md">
+          {(Object.keys(REQUEST_KIND_LABEL) as RequestKindKey[]).map(x => (
+            <li key={x}><Link href={`/quotations/new?customer=${customerId}&kind=${x}`} className={box} style={{ borderColor: "var(--line)" }}>{REQUEST_KIND_LABEL[x]}</Link></li>
+          ))}
+        </ul>
+      </>
+    );
+  }
+  const kind = k as RequestKindKey;
+  const piece = kind !== "CURTAINS";
+  const visitType = kind === "CURTAINS" ? "MEASUREMENT" : kind === "MAINTENANCE" ? "INSPECTION" : undefined;
+  const done = visitType ? await listDoneInspections(customerId, visitType) : [];
+
+  if (visitType && !inspection && done.length > 0) {
+    return (
+      <>
+        <h1 className="font-display text-3xl">{REQUEST_KIND_LABEL[kind]} — {customer.name}</h1>
+        <p className="mt-2 opacity-70">اختار الزيارة اللي هتبني عليها العرض.</p>
         <ul className="mt-6 grid gap-3 max-w-md">
           {done.map(i => (
-            <li key={i.id}><Link href={`/quotations/new?customer=${customerId}&inspection=${i.id}`} className="block rounded-md border p-4 hover:bg-gold-100 hover:text-brown-900" style={{ borderColor: "var(--line)" }}>
-              {INSPECTION_TYPE[i.type]} رقم {i.number.toLocaleString("ar-EG")} · {i.measurements.length.toLocaleString("ar-EG")} مقاس
+            <li key={i.id}><Link href={`/quotations/new?customer=${customerId}&kind=${kind}&inspection=${i.id}`} className={box} style={{ borderColor: "var(--line)" }}>
+              {INSPECTION_TYPE[i.type]} رقم {i.number.toLocaleString("ar-EG", { useGrouping: false })}{kind === "CURTAINS" ? ` · ${i.measurements.length.toLocaleString("ar-EG")} مقاس` : ""}
             </Link></li>
           ))}
-          <li><Link href={`/quotations/new?customer=${customerId}&inspection=none`} className="block rounded-md border p-4" style={{ borderColor: "var(--line)" }}>عرض من الصفر من غير معاينة</Link></li>
+          <li><Link href={`/quotations/new?customer=${customerId}&kind=${kind}&inspection=none`} className={box} style={{ borderColor: "var(--line)" }}>عرض من الصفر من غير زيارة</Link></li>
         </ul>
       </>
     );
   }
 
   const chosen = inspection && inspection !== "none" ? done.find(i => i.id === inspection) : undefined;
-  if (inspection && inspection !== "none" && !chosen) redirect(`/quotations/new?customer=${customerId}`);
+  if (inspection && inspection !== "none" && !chosen) redirect(`/quotations/new?customer=${customerId}&kind=${kind}`);
 
   const valid = toCairoLocalInput(new Date(Date.now() + 14 * 86400000)).slice(0, 10);
-  const lines = chosen?.measurements.length
-    ? chosen.measurements.map(m => emptyLine(m.label, String(Number(m.widthM)), String(Number(m.heightM))))
-    : [emptyLine()];
+  const fromVisit = kind === "CURTAINS" && chosen?.measurements.length
+    ? chosen.measurements.map(m => ({ ...emptyLine(m.label, String(Number(m.widthM)), String(Number(m.heightM))), fabricCode: "", curtainType: m.curtainType ?? "", color: m.color ?? "" }))
+    : null;
+  const lines = fromVisit ?? [piece ? emptyLine("", "1", "1") : emptyLine()];
   const credit = chosen && chosen.feePaid && !chosen.feeWaived ? Number(chosen.fee) : 0;
-  const fabrics = (await listSellableFabrics()).map(f => ({ ...f, pricePerM2: Number(f.pricePerM2) }));
+  const fabrics = piece ? [] : (await listSellableFabrics()).map(f => ({ ...f, pricePerM2: Number(f.pricePerM2) }));
 
   return (
     <>
-      <h1 className="font-display text-3xl">عرض سعر لـ {customer.name}</h1>
-      {chosen && <p className="mt-2 opacity-70">المقاسات اتنقلت من المعاينة رقم {chosen.number.toLocaleString("ar-EG")}. اختار كود القماش لكل ستارة.</p>}
+      <h1 className="font-display text-3xl">{REQUEST_KIND_LABEL[kind]} — {customer.name}</h1>
+      {fromVisit && <p className="mt-2 opacity-70">المقاسات واللون والنوع اتنقلوا من الزيارة. راجع كود القماش والسعر لكل ستارة.</p>}
       <div className="mt-6">
-        <QuotationEditor quotationId="new" customerId={customer.id} inspectionId={chosen?.id ?? null} fabrics={fabrics} initial={emptyInitial(valid, lines)} inspectionCredit={credit} />
+        <QuotationEditor quotationId="new" kind={kind} customerId={customer.id} inspectionId={chosen?.id ?? null} fabrics={fabrics} initial={emptyInitial(valid, lines)} inspectionCredit={credit} />
       </div>
     </>
   );

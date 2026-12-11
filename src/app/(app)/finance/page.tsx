@@ -5,7 +5,7 @@ import { financeDashboard } from "@/services/finance.service";
 import { asActor } from "@/lib/actor";
 import { can } from "@/lib/rbac";
 import { ORDER_STATUS, PAYMENT_KIND, type OrderStatusKey } from "@/lib/labels";
-import { egp } from "@/lib/format";
+import { egp, idNum } from "@/lib/format";
 import { fmtDateTime } from "@/lib/time";
 import { Badge } from "@/components/Badge";
 
@@ -49,6 +49,19 @@ export default async function FinancePage() {
       <p className="mt-2 text-sm opacity-60">قيمة الأوردر مش بتتحسب كتحصيل غير بالدفعات المسجّلة فعلًا.</p>
 
       <section className="mt-10">
+        <h2 className="font-medium mb-3">دفعات مستنية تأكيدك ({d.pendingConfirm.length.toLocaleString("ar-EG")})</h2>
+        <ul className="grid gap-2 max-w-3xl">
+          {d.pendingConfirm.map(p => (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3" style={card}>
+              <span>إيصال {p.receiptNo.toLocaleString("ar-EG")} — {p.customer}</span><span>{egp(p.amount)} · {p.method}</span>
+              <Link href={`/orders/${p.orderId}`} className="underline">افتح الأوردر وأكّد</Link>
+            </li>
+          ))}
+          {d.pendingConfirm.length === 0 && <li className="opacity-70">مفيش دفعات مستنية.</li>}
+        </ul>
+      </section>
+
+      <section className="mt-10">
         <h2 className="font-medium mb-3">أوردرات تحتاج مراجعة مالية وإغلاق ({d.needsReview.length.toLocaleString("ar-EG")})</h2>
         <div className="overflow-x-auto rounded-lg border max-w-4xl" style={card}>
           <table className="w-full text-right text-sm">
@@ -56,7 +69,7 @@ export default async function FinancePage() {
             <tbody>
               {d.needsReview.map(r => (
                 <tr key={r.id} className="border-b last:border-0" style={{ borderColor: "var(--line)" }}>
-                  <td className="p-2.5"><Link href={`/orders/${r.id}`} className="underline">{r.number.toLocaleString("ar-EG")}</Link></td>
+                  <td className="p-2.5"><Link href={`/orders/${r.id}`} className="underline">{idNum(r.number)}</Link></td>
                   <td className="p-2.5">{r.customer}</td><td className="p-2.5">{egp(r.total)}</td><td className="p-2.5">{egp(r.paid)}</td><td className="p-2.5 font-medium">{egp(r.remaining)}</td>
                 </tr>
               ))}
@@ -74,7 +87,7 @@ export default async function FinancePage() {
             <tbody>
               {d.receivables.map(r => (
                 <tr key={r.id} className="border-b last:border-0" style={{ borderColor: "var(--line)" }}>
-                  <td className="p-2.5"><Link href={`/orders/${r.id}`} className="underline">{r.number.toLocaleString("ar-EG")}</Link></td>
+                  <td className="p-2.5"><Link href={`/orders/${r.id}`} className="underline">{idNum(r.number)}</Link></td>
                   <td className="p-2.5">{r.customer}</td><td className="p-2.5"><Badge {...ORDER_STATUS[r.status as OrderStatusKey]} /></td>
                   <td className="p-2.5">{egp(r.total)}</td><td className="p-2.5">{egp(r.paid)}</td><td className="p-2.5 font-medium">{egp(r.remaining)}</td>
                 </tr>
@@ -93,8 +106,8 @@ export default async function FinancePage() {
             <tbody>
               {d.recent.map(p => (
                 <tr key={p.id} className="border-b last:border-0" style={{ borderColor: "var(--line)" }}>
-                  <td className="p-2.5">{p.receiptNo.toLocaleString("ar-EG")}</td>
-                  <td className="p-2.5"><Link href={`/orders/${p.orderId}`} className="underline">{p.orderNumber.toLocaleString("ar-EG")}</Link></td>
+                  <td className="p-2.5">{idNum(p.receiptNo)}</td>
+                  <td className="p-2.5"><Link href={`/orders/${p.orderId}`} className="underline">{idNum(p.orderNumber)}</Link></td>
                   <td className="p-2.5">{p.customer}</td><td className="p-2.5">{PAYMENT_KIND[p.kind]}</td>
                   <td className="p-2.5">{egp(p.amount)}</td><td className="p-2.5">{p.method}</td><td className="p-2.5">{fmtDateTime.format(p.paidAt)}</td>
                 </tr>

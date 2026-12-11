@@ -5,8 +5,8 @@ export const PERMISSIONS = [
   "quotation:create", "quotation:review", "quotation:customer-decision", "order:convert",
   "order:amend", "order:cancel", "order:override-stage",
   "purchase:create", "purchase:review", "purchase:update-status",
-  "installation:schedule", "installation:execute",
-  "payment:record", "expense:record", "order:close", "finance:view",
+  "installation:schedule", "installation:assign", "installation:execute",
+  "payment:record", "payment:confirm", "expense:record", "order:close", "finance:view",
   "catalog:manage", "supplier:manage", "user:manage", "audit:view", "report:view",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -14,11 +14,11 @@ export type Permission = (typeof PERMISSIONS)[number];
 export const ROLE_DEFAULTS: Record<Role, readonly Permission[]> = {
   ADMIN: PERMISSIONS,
   SALES: [
-    "customer:manage", "inspection:create", "inspection:assign", "quotation:create",
-    "quotation:customer-decision", "order:convert", "installation:schedule", "payment:record",
+    "customer:manage", "inspection:create", "quotation:create",
+    "quotation:customer-decision", "order:convert", "installation:schedule",
   ],
-  ACCOUNTING: ["quotation:review", "purchase:review", "payment:record", "expense:record", "order:close", "finance:view", "report:view"],
-  PURCHASING: ["purchase:create", "purchase:update-status", "supplier:manage"],
+  ACCOUNTING: ["quotation:review", "purchase:review", "payment:record", "payment:confirm", "expense:record", "order:close", "finance:view", "report:view"],
+  PURCHASING: ["purchase:create", "purchase:update-status", "supplier:manage", "inspection:assign", "installation:assign", "payment:record"],
   TECHNICIAN: ["inspection:execute", "installation:execute"],
 };
 

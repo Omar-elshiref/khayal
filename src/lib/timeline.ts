@@ -16,7 +16,7 @@ export function describeActivity(a: Act): string {
     case "inspection:create": return `إنشاء طلب المعاينة (${st("inspection", a.toState)})`;
     case "inspection:schedule": return "تحديد موعد المعاينة";
     case "inspection:reschedule": return "إعادة جدولة المعاينة";
-    case "inspection:assign": return "إسناد المعاينة لفني";
+    case "inspection:assign": return `ترتيب الفني — ${a.note ?? ""}`;
     case "inspection:measurement-add": return `تسجيل مقاس: ${a.note}`;
     case "inspection:measurement-delete": return `مسح مقاس: ${a.note}`;
     case "inspection:fee-paid": return "تسجيل دفع سعر المعاينة";
@@ -32,7 +32,7 @@ export function describeActivity(a: Act): string {
     case "installation:create": return `إنشاء طلب التركيب (${st("installation", a.toState)})`;
     case "installation:schedule": return "تحديد موعد التركيب";
     case "installation:reschedule": return "إعادة جدولة التركيب";
-    case "installation:assign": return "إسناد التركيب لفني";
+    case "installation:assign": return `ترتيب فني التركيب — ${a.note ?? ""}`;
     case "payment:create": return `تسجيل دفعة: ${a.note}`;
     case "expense:create": return `تسجيل مصروف: ${a.note}`;
     case "warranty:create": return `بدء الضمان — ${a.note ?? ""}`;

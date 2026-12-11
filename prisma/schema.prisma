@@ -86,6 +86,11 @@ model Inspection {
   feePaid      Boolean          @default(false)
   salesRepId   String
   technicianId String?
+  techSource   TechSource?
+  supplierId   String?
+  supplier     Supplier?        @relation(fields: [supplierId], references: [id])
+  externalTechName  String?
+  externalTechPhone String?
   notes        String?
   cancelReason String?
   completedAt  DateTime?
@@ -102,6 +107,8 @@ model Measurement {
   label        String
   widthM       Decimal    @db.Decimal(8, 3)
   heightM      Decimal    @db.Decimal(8, 3)
+  curtainType  String?
+  color        String?
   notes        String?
 }
 
@@ -115,6 +122,8 @@ model Supplier {
   notes          String?
   fabrics        Fabric[]
   purchaseOrders PurchaseOrder[]
+  inspections    Inspection[]
+  installations  Installation[]
 }
 
 model Fabric {
@@ -166,6 +175,7 @@ model Quotation {
   inspectionId        String?
   inspection          Inspection?     @relation(fields: [inspectionId], references: [id])
   status              QuotationStatus @default(DRAFT)
+  kind                JobKind         @default(CURTAINS)
   validUntil          DateTime?
   salesRepId          String
   changeNote          String?
@@ -201,6 +211,7 @@ model QuotationLine {
   quotationId   String
   quotation     Quotation    @relation(fields: [quotationId], references: [id], onDelete: Cascade)
   position      Int
+  mode          LineMode     @default(AREA)
   room          String
   fabricId      String?
   fabricCode    String
@@ -263,12 +274,13 @@ enum OrderStatus {
 
 model Order {
   id               String           @id @default(cuid())
-  number           Int              @unique @default(autoincrement())
+  number           Int              @unique
   customerId       String
   customer         Customer         @relation(fields: [customerId], references: [id])
   quotationId      String           @unique
   quotation        Quotation        @relation(fields: [quotationId], references: [id])
   status           OrderStatus      @default(NEW)
+  kind             JobKind          @default(CURTAINS)
   salesRepId       String
   totalPrice       Decimal          @db.Decimal(12, 2)
   approvedAt       DateTime
@@ -320,10 +332,11 @@ model PurchaseOrder {
   number           Int            @unique @default(autoincrement())
   orderId          String
   order            Order          @relation(fields: [orderId], references: [id])
-  supplierId       String
-  supplier         Supplier       @relation(fields: [supplierId], references: [id])
+  supplierId       String?
+  supplier         Supplier?      @relation(fields: [supplierId], references: [id])
   status           PurchaseStatus @default(DRAFT)
   totalCost        Decimal        @default(0) @db.Decimal(12, 2)
+  supplierOrderNo  String?
   expectedDelivery DateTime?
   purchasedAt      DateTime?
   readyAt          DateTime?
@@ -370,6 +383,11 @@ model Installation {
   status       InstallStatus @default(NOT_SCHEDULED)
   scheduledAt  DateTime?
   technicianId String?
+  techSource   TechSource?
+  supplierId   String?
+  supplier     Supplier?     @relation(fields: [supplierId], references: [id])
+  externalTechName  String?
+  externalTechPhone String?
   arrivedAt    DateTime?
   finishedAt   DateTime?
   reason       String?
@@ -395,6 +413,8 @@ model Payment {
   receiptNo Int         @unique @default(autoincrement())
   byUserId  String
   paidAt    DateTime    @default(now())
+  confirmedAt   DateTime?
+  confirmedById String?
 }
 
 model Expense {
@@ -472,4 +492,21 @@ model Activity {
   createdAt DateTime @default(now())
 
   @@index([orderId, createdAt])
+}
+
+// ───────── Journey v2 ─────────
+enum JobKind {
+  CURTAINS
+  MAINTENANCE
+  ACCESSORY
+}
+
+enum TechSource {
+  KHAYAL
+  SUPPLIER
+}
+
+enum LineMode {
+  AREA
+  PIECE
 }

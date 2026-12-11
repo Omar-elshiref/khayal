@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/services/auth.service";
 import { asActor, type Actor } from "@/lib/actor";
 import { WorkflowError } from "@/lib/workflow";
 import { cairoLocalToDate } from "@/lib/time";
+import { parseAssignment } from "@/lib/tech-assignment";
 import * as svc from "@/services/installation.service";
 import type { FormState } from "@/lib/form";
 
@@ -33,10 +34,9 @@ export async function createInstallationAction(orderId: string, _: FormState, fd
   try {
     const d = z.object({
       scheduledAt: z.preprocess(v => (v === "" ? undefined : v), dt.optional()),
-      technicianId: z.preprocess(v => (v === "" ? undefined : v), z.string().optional()),
       notes: z.string().optional(),
     }).parse(Object.fromEntries(fd));
-    id = (await svc.createInstallation(await actor(), { orderId, ...d, scheduledAt: d.scheduledAt ? cairoLocalToDate(d.scheduledAt) : null })).id;
+    id = (await svc.createInstallation(await actor(), { orderId, notes: d.notes, scheduledAt: d.scheduledAt ? cairoLocalToDate(d.scheduledAt) : null })).id;
   } catch (e) { return fail(e); }
   revalidatePath(`/orders/${orderId}`); revalidatePath("/installations");
   redirect(`/installations/${id}`);
@@ -46,7 +46,7 @@ export async function scheduleInstallAction(id: string, _: FormState, fd: FormDa
   return run(id, "اتحدد الموعد", a => svc.schedule(a, id, cairoLocalToDate(dt.parse(fd.get("scheduledAt")))));
 }
 export async function assignInstallAction(id: string, _: FormState, fd: FormData) {
-  return run(id, "اتسند للفني", a => svc.assignTechnician(a, id, z.string().min(1, "اختار الفني").parse(fd.get("technicianId"))));
+  return run(id, "اتحدد الفني", a => svc.assignTechnician(a, id, parseAssignment(fd)));
 }
 export async function transitionInstallAction(id: string, to: Parameters<typeof svc.transition>[2], _: FormState, fd: FormData) {
   return run(id, "اتحدّثت الحالة", a => svc.transition(a, id, to, String(fd.get("reason") ?? ""), String(fd.get("notes") ?? "")));

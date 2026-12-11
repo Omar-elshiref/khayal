@@ -1,3 +1,4 @@
+import { idNum } from "@/lib/format";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/services/auth.service";
@@ -14,7 +15,7 @@ export default async function InstallationsPage({ searchParams }: { searchParams
   const me = await getCurrentUser();
   if (!me) redirect("/login");
   const actor = asActor(me);
-  if (!can(actor, "installation:schedule") && !can(actor, "installation:execute")) redirect("/dashboard");
+  if (!can(actor, "installation:schedule") && !can(actor, "installation:execute") && !can(actor, "installation:assign")) redirect("/dashboard");
   const { status } = await searchParams;
   const rows = await listInstallations(actor, status && status in INSTALL_STATUS ? status : undefined);
   return (
@@ -35,8 +36,8 @@ export default async function InstallationsPage({ searchParams }: { searchParams
           <tbody>
             {rows.map(r => (
               <tr key={r.id} className="border-b last:border-0" style={{ borderColor: "var(--line)" }}>
-                <td className="p-3"><Link href={`/installations/${r.id}`} className="underline">{r.number.toLocaleString("ar-EG")}</Link></td>
-                <td className="p-3">{r.order.number.toLocaleString("ar-EG")}</td>
+                <td className="p-3"><Link href={`/installations/${r.id}`} className="underline">{idNum(r.number)}</Link></td>
+                <td className="p-3">{idNum(r.order.number)}</td>
                 <td className="p-3">{r.order.customer.name}</td>
                 <td className="p-3">{r.scheduledAt ? fmtDateTime.format(r.scheduledAt) : "—"}</td>
                 <td className="p-3">{r.technicianName ?? "—"}</td>

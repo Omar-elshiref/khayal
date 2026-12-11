@@ -1,8 +1,9 @@
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/actor";
 import { requirePermission } from "@/lib/rbac";
-import { assertTransition, purchaseMachine, orderMachine, WorkflowError } from "@/lib/workflow";
+import { assertTransition, purchaseMachine, WorkflowError } from "@/lib/workflow";
 import { calcPurchase } from "@/lib/pricing";
+import { missingCodes } from "@/lib/coverage";
 import { notify } from "./notification.service";
 
 type PStatus = "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "CHANGES_REQUESTED" | "AWAITING_PURCHASE" | "PURCHASED" | "IN_PRODUCTION" | "READY" | "RECEIVED" | "POSTPONED" | "CANCELLED";
@@ -15,25 +16,36 @@ const RANK: Record<string, number> = {
 const EDITABLE: PStatus[] = ["DRAFT", "CHANGES_REQUESTED", "REJECTED"];
 
 export interface PoItemDraft { fabricCode: string; curtainType: string; widthM: number; heightM: number; quantity: number; unitCost: number }
-export interface PoDraft { orderId: string; supplierId: string; expectedDelivery: Date | null; notes?: string; items: PoItemDraft[] }
+export interface PoDraft { orderId: string; supplierId: string | null; expectedDelivery: Date | null; notes?: string; items: PoItemDraft[] }
 
 const plog = (actor: Actor, po: { id: string; orderId: string }, action: string, x: { from?: string; to?: string; note?: string; reason?: string } = {}) =>
   db.activity.create({ data: { entity: "purchase", entityId: po.id, orderId: po.orderId, userId: actor.id, action, fromState: x.from, toState: x.to, note: x.note, reason: x.reason } });
 
-async function usersWithRole(role: "ACCOUNTING" | "PURCHASING") {
-  return db.user.findMany({ where: { role, active: true }, select: { id: true } });
-}
+const usersWithRole = (role: "ACCOUNTING" | "PURCHASING") => db.user.findMany({ where: { role, active: true }, select: { id: true } });
 
-/** The order's procurement stage follows its slowest active purchase order. */
+/**
+ * The order's procurement stage follows its slowest active purchase order.
+ * Once every active purchase order is manufactured (or received) and covers every required item,
+ * the order moves straight on to "ready for installation" and Sales is told to inform the customer.
+ */
 export async function syncOrderStatus(orderId: string, actor: Actor) {
-  const o = await db.order.findUnique({ where: { id: orderId }, include: { purchaseOrders: { select: { status: true } } } });
+  const o = await db.order.findUnique({
+    where: { id: orderId },
+    include: {
+      purchaseOrders: { select: { status: true, items: { select: { fabricCode: true, quantity: true } } } },
+      quotation: { select: { lines: { select: { fabricCode: true, quantity: true } } } },
+    },
+  });
   if (!o || !(PROCUREMENT_STAGES as readonly string[]).includes(o.status)) return;
   const active = o.purchaseOrders.filter(p => p.status !== "CANCELLED");
   const rank = active.length ? Math.min(...active.map(p => RANK[p.status] ?? 0)) : 0;
-  const next = PROCUREMENT_STAGES[rank];
+  let next: string = PROCUREMENT_STAGES[rank];
+  const done = active.length > 0 && active.every(p => p.status === "READY" || p.status === "RECEIVED");
+  if (done && missingCodes(o.quotation.lines, active).length === 0) next = "READY_FOR_INSTALL";
   if (next === o.status) return;
-  await db.order.update({ where: { id: orderId }, data: { status: next } });
+  await db.order.update({ where: { id: orderId }, data: { status: next as any } });
   await db.activity.create({ data: { entity: "order", entityId: orderId, orderId, userId: actor.id, action: "status-sync", fromState: o.status, toState: next } });
+  if (next === "READY_FOR_INSTALL") await notify(o.salesRepId, `أوردر ${o.number} اتصنّع: بلّغ العميل واحجز موعد التركيب`, `/orders/${orderId}`);
 }
 
 export async function listPurchaseOrders(status?: string) {
@@ -68,14 +80,14 @@ export async function savePurchaseOrder(actor: Actor, d: PoDraft, id?: string) {
   requirePermission(actor, "purchase:create");
   if (d.items.length === 0) throw new WorkflowError("أضف صنف واحد على الأقل");
   const existing = id ? await db.purchaseOrder.findUnique({ where: { id } }) : null;
-  if (id && !existing) throw new WorkflowError("طلب الشراء مش موجود");
-  if (existing && !EDITABLE.includes(existing.status as PStatus)) throw new WorkflowError("طلب الشراء ده ما ينفعش يتعدّل في حالته الحالية");
+  if (id && !existing) throw new WorkflowError("أمر الشراء مش موجود");
+  if (existing && !EDITABLE.includes(existing.status as PStatus)) throw new WorkflowError("أمر الشراء ده ما ينفعش يتعدّل في حالته الحالية");
 
   const orderId = existing?.orderId ?? d.orderId;
   const order = await db.order.findUnique({ where: { id: orderId }, select: { status: true } });
   if (!order) throw new WorkflowError("الأوردر مش موجود");
   if (!existing && !(PROCUREMENT_STAGES as readonly string[]).includes(order.status)) throw new WorkflowError("الأوردر ده خلّص مرحلة الشراء أو اتلغى");
-  if (!(await db.supplier.findUnique({ where: { id: d.supplierId }, select: { id: true } }))) throw new WorkflowError("اختار المورد");
+  if (d.supplierId && !(await db.supplier.findUnique({ where: { id: d.supplierId }, select: { id: true } }))) throw new WorkflowError("المورد مش موجود");
 
   const t = calcPurchase(d.items);
   const rows = d.items.map((i, k) => ({ ...i, lineCost: t.lines[k] }));
@@ -97,8 +109,11 @@ export async function savePurchaseOrder(actor: Actor, d: PoDraft, id?: string) {
 
 export async function transitionPO(actor: Actor, id: string, to: PStatus, reason?: string) {
   const po = await db.purchaseOrder.findUnique({ where: { id }, include: { _count: { select: { items: true } } } });
-  if (!po) throw new WorkflowError("طلب الشراء مش موجود");
-  assertTransition(purchaseMachine as any, po.status as any, to as any, actor, { itemCount: po._count.items }, reason);
+  if (!po) throw new WorkflowError("أمر الشراء مش موجود");
+  const zeroCost = await db.purchaseItem.count({ where: { purchaseOrderId: id, unitCost: { lte: 0 } } });
+  assertTransition(purchaseMachine as any, po.status as any, to as any, actor,
+    { itemCount: po._count.items, zeroCost, hasSupplierOrder: !!(po.supplierId && po.supplierOrderNo) }, reason);
+  if (to === "PENDING_APPROVAL" && zeroCost > 0) throw new WorkflowError("فيه أصناف من غير تكلفة. اكتب التكلفة الأول.");
 
   const now = new Date();
   await db.purchaseOrder.update({
@@ -112,40 +127,56 @@ export async function transitionPO(actor: Actor, id: string, to: PStatus, reason
       ...(to === "CANCELLED" ? { cancelReason: reason?.trim() } : {}),
     },
   });
-  if (po.status === "PENDING_APPROVAL" && ["APPROVED", "REJECTED", "CHANGES_REQUESTED"].includes(to)) {
-    await db.approval.create({ data: { target: "PURCHASE_ORDER", purchaseOrderId: id, decision: to as any, reason: reason?.trim() || null, byUserId: actor.id } });
-  }
+  const reviewed = po.status === "PENDING_APPROVAL" && ["APPROVED", "REJECTED", "CHANGES_REQUESTED"].includes(to);
+  if (reviewed) await db.approval.create({ data: { target: "PURCHASE_ORDER", purchaseOrderId: id, decision: to as any, reason: reason?.trim() || null, byUserId: actor.id } });
   await plog(actor, po, "transition", { from: po.status, to, reason: reason?.trim() || undefined });
   await syncOrderStatus(po.orderId, actor);
 
-  if (to === "PENDING_APPROVAL") for (const u of await usersWithRole("ACCOUNTING")) await notify(u.id, `طلب شراء رقم ${po.number} في انتظار موافقتك`, `/purchasing/${id}`);
-  if (po.status === "PENDING_APPROVAL" && ["APPROVED", "REJECTED", "CHANGES_REQUESTED"].includes(to))
-    for (const u of await usersWithRole("PURCHASING")) await notify(u.id, `طلب شراء رقم ${po.number}: ${to === "APPROVED" ? "اتعتمد" : to === "REJECTED" ? "اترفض" : "مطلوب تعديل"}`, `/purchasing/${id}`);
+  if (to === "PENDING_APPROVAL") for (const u of await usersWithRole("ACCOUNTING")) await notify(u.id, `أمر شراء رقم ${po.number} في انتظار موافقتك`, `/purchasing/${id}`);
+  if (reviewed) for (const u of await usersWithRole("PURCHASING")) await notify(u.id, `أمر شراء رقم ${po.number}: ${to === "APPROVED" ? "اتعتمد" : to === "REJECTED" ? "اترفض" : "مطلوب تعديل"}`, `/purchasing/${id}`);
+  if (to === "IN_PRODUCTION" || to === "READY") {
+    const o = await db.order.findUnique({ where: { id: po.orderId }, select: { number: true, salesRepId: true } });
+    await notify(o?.salesRepId, `أوردر ${o?.number}: ${to === "IN_PRODUCTION" ? "جاري التصنيع" : "تم التصنيع"} — بلّغ العميل`, `/orders/${po.orderId}`);
+  }
 }
 
-/** Rule 3: ready for installation only after approval + purchase + receipt of every required item. */
-export async function markOrderReadyForInstall(actor: Actor, orderId: string) {
+/** Purchasing places the order with the supplier and records the supplier's own order number against Khayal's order. */
+export async function placeSupplierOrder(actor: Actor, id: string, d: { supplierId: string; supplierOrderNo: string }) {
   requirePermission(actor, "purchase:update-status");
-  await syncOrderStatus(orderId, actor);
+  const po = await db.purchaseOrder.findUnique({ where: { id } });
+  if (!po) throw new WorkflowError("أمر الشراء مش موجود");
+  if (po.status !== "APPROVED") throw new WorkflowError("لازم الحسابات تعتمد أمر الشراء الأول");
+  const no = d.supplierOrderNo.trim();
+  if (!no) throw new WorkflowError("اكتب رقم الأوردر عند المورد");
+  if (!(await db.supplier.findUnique({ where: { id: d.supplierId }, select: { id: true } }))) throw new WorkflowError("اختار المورد");
+  await db.purchaseOrder.update({ where: { id }, data: { supplierId: d.supplierId, supplierOrderNo: no } });
+  await plog(actor, po, "supplier-order", { note: `رقم أوردر المورد: ${no}` });
+  await transitionPO(actor, id, "PURCHASED");
+}
+
+/** Created automatically when the customer approves the quotation: items and cost come from the quotation / fabric catalogue. */
+export async function autoCreatePurchaseOrder(actor: Actor, orderId: string) {
   const o = await db.order.findUnique({
     where: { id: orderId },
-    include: {
-      purchaseOrders: { where: { status: { not: "CANCELLED" } }, include: { items: true } },
-      quotation: { include: { lines: true } },
+    include: { quotation: { include: { lines: { orderBy: { position: "asc" } }, inspection: { select: { supplierId: true } } } } },
+  });
+  if (!o) return null;
+  const items = o.quotation.lines.map(l => ({
+    fabricCode: l.fabricCode, curtainType: l.curtainType, widthM: l.widthM, heightM: l.heightM, quantity: l.quantity,
+    unitCost: Math.round(Number(l.costPerM2) * Number(l.widthM) * Number(l.heightM) * 100) / 100,
+  }));
+  const complete = items.every(i => i.unitCost > 0);
+  const t = calcPurchase(items.map(i => ({ quantity: i.quantity, unitCost: i.unitCost })));
+  const po = await db.purchaseOrder.create({
+    data: {
+      orderId, supplierId: o.quotation.inspection?.supplierId ?? null, status: complete ? "PENDING_APPROVAL" : "DRAFT", totalCost: t.total,
+      notes: complete ? null : "تكلفة بعض الأصناف مش محددة في الكتالوج. أكملها قبل الإرسال للحسابات.",
+      items: { create: items.map((i, k) => ({ ...i, lineCost: t.lines[k] })) },
     },
   });
-  if (!o) throw new WorkflowError("الأوردر مش موجود");
-
-  const need = new Map<string, number>();
-  for (const l of o.quotation.lines) need.set(l.fabricCode.toLowerCase(), (need.get(l.fabricCode.toLowerCase()) ?? 0) + l.quantity);
-  const have = new Map<string, number>();
-  for (const p of o.purchaseOrders) for (const i of p.items) have.set(i.fabricCode.toLowerCase(), (have.get(i.fabricCode.toLowerCase()) ?? 0) + i.quantity);
-  const missing = [...need].filter(([code, q]) => (have.get(code) ?? 0) < q).map(([code]) => code);
-  if (missing.length) throw new WorkflowError(`طلبات الشراء مش مغطية كل الأصناف. ناقص: ${missing.join("، ")}`);
-
-  const allReceived = o.purchaseOrders.length > 0 && o.purchaseOrders.every(p => p.status === "RECEIVED");
-  assertTransition(orderMachine as any, o.status as any, "READY_FOR_INSTALL", actor, { allItemsReceived: allReceived });
-  await db.order.update({ where: { id: orderId }, data: { status: "READY_FOR_INSTALL" } });
-  await db.activity.create({ data: { entity: "order", entityId: orderId, orderId, userId: actor.id, action: "transition", fromState: o.status, toState: "READY_FOR_INSTALL" } });
-  await notify(o.salesRepId, `أوردر رقم ${o.number} جاهز للتركيب`, `/orders/${orderId}`);
+  await plog(actor, po, "create", { to: po.status, note: `تلقائي من عرض السعر — التكلفة ${t.total}` });
+  await syncOrderStatus(orderId, actor);
+  if (complete) for (const u of await usersWithRole("ACCOUNTING")) await notify(u.id, `أمر شراء رقم ${po.number} (أوردر ${o.number}) في انتظار موافقتك`, `/purchasing/${po.id}`);
+  else for (const u of await usersWithRole("PURCHASING")) await notify(u.id, `أمر شراء رقم ${po.number} (أوردر ${o.number}): أكمل تكلفة الأصناف`, `/purchasing/${po.id}`);
+  return po;
 }

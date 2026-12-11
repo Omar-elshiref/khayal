@@ -34,22 +34,28 @@ describe("workflow rules", () => {
 });
 
 import { inspectionMachine } from "./index";
-describe("inspection workflow", () => {
+describe("measurement request workflow", () => {
   const tech = { role: "TECHNICIAN" } as const;
-  it("technician cannot finish without measurements", () => {
-    expect(() => assertTransition(inspectionMachine, "CONFIRMED", "DONE", tech, { measurementCount: 0 })).toThrow();
-    expect(() => assertTransition(inspectionMachine, "CONFIRMED", "DONE", tech, { measurementCount: 3 })).not.toThrow();
+  const buyer = { role: "PURCHASING" } as const;
+  it("purchasing confirms the appointment; sales cannot", () => {
+    expect(() => assertTransition(inspectionMachine, "ASSIGNED", "CONFIRMED", sales)).toThrow();
+    expect(() => assertTransition(inspectionMachine, "ASSIGNED", "CONFIRMED", buyer)).not.toThrow();
   });
-  it("technician cannot cancel; sales needs a reason", () => {
+  it("the visit is marked done by purchasing or Khayal's technician, not by sales", () => {
+    expect(() => assertTransition(inspectionMachine, "CONFIRMED", "DONE", sales)).toThrow();
+    expect(() => assertTransition(inspectionMachine, "CONFIRMED", "DONE", buyer)).not.toThrow();
+    expect(() => assertTransition(inspectionMachine, "CONFIRMED", "DONE", tech)).not.toThrow();
+  });
+  it("both sides can postpone or cancel, always with a reason; technician cannot", () => {
     expect(() => assertTransition(inspectionMachine, "CONFIRMED", "CANCELLED", tech, {}, "x")).toThrow();
     expect(() => assertTransition(inspectionMachine, "CONFIRMED", "CANCELLED", sales)).toThrow();
     expect(() => assertTransition(inspectionMachine, "CONFIRMED", "CANCELLED", sales, {}, "العميل لغى")).not.toThrow();
+    expect(() => assertTransition(inspectionMachine, "SCHEDULED", "POSTPONED", buyer, {}, "المورد مش فاضي")).not.toThrow();
   });
-  it("cannot confirm before assigning (only ASSIGNED can be confirmed)", () => {
-    expect(() => assertTransition(inspectionMachine, "SCHEDULED", "CONFIRMED", sales)).toThrow();
+  it("cannot confirm before a technician is assigned", () => {
+    expect(() => assertTransition(inspectionMachine, "SCHEDULED", "CONFIRMED", buyer)).toThrow();
   });
 });
-
 describe("quotation workflow (customer side)", () => {
   it("customer approval needs a confirmation method", () => {
     expect(() => assertTransition(quotationMachine, "SENT_TO_CUSTOMER", "CUSTOMER_APPROVED", sales, {})).toThrow();
@@ -71,16 +77,18 @@ describe("purchase workflow", () => {
   it("cannot be purchased before accounting approval", () => {
     expect(() => assertTransition(purchaseMachine, "PENDING_APPROVAL", "PURCHASED", buyer)).toThrow();
     expect(() => assertTransition(purchaseMachine, "DRAFT", "PURCHASED", buyer)).toThrow();
-    expect(() => assertTransition(purchaseMachine, "APPROVED", "PURCHASED", buyer)).not.toThrow();
+    expect(() => assertTransition(purchaseMachine, "APPROVED", "PURCHASED", buyer, { hasSupplierOrder: true })).not.toThrow();
+    expect(() => assertTransition(purchaseMachine, "APPROVED", "PURCHASED", buyer, { hasSupplierOrder: false })).toThrow();
   });
   it("purchasing cannot approve its own PO; accounting cannot mark purchased", () => {
     expect(() => assertTransition(purchaseMachine, "PENDING_APPROVAL", "APPROVED", buyer)).toThrow();
-    expect(() => assertTransition(purchaseMachine, "APPROVED", "PURCHASED", acc)).toThrow();
+    expect(() => assertTransition(purchaseMachine, "APPROVED", "PURCHASED", acc, { hasSupplierOrder: true })).toThrow();
   });
   it("rejection needs a reason; submit needs items", () => {
     expect(() => assertTransition(purchaseMachine, "PENDING_APPROVAL", "REJECTED", acc)).toThrow();
     expect(() => assertTransition(purchaseMachine, "DRAFT", "PENDING_APPROVAL", buyer, { itemCount: 0 })).toThrow();
     expect(() => assertTransition(purchaseMachine, "DRAFT", "PENDING_APPROVAL", buyer, { itemCount: 2 })).not.toThrow();
+    expect(() => assertTransition(purchaseMachine, "DRAFT", "PENDING_APPROVAL", buyer, { itemCount: 2, zeroCostItems: 1 })).toThrow();
   });
 });
 
@@ -99,6 +107,14 @@ describe("installation workflow", () => {
   it("technician cannot confirm or postpone on behalf of sales", () => {
     expect(() => assertTransition(installationMachine, "ASSIGNED", "WAITING", tech2)).toThrow();
     expect(() => assertTransition(installationMachine, "WAITING", "POSTPONED", tech2, {}, "x")).toThrow();
+  });
+  it("purchasing confirms the appointment and can run the job for a supplier technician", () => {
+    const buyer2 = { role: "PURCHASING" } as const;
+    expect(() => assertTransition(installationMachine, "ASSIGNED", "WAITING", sales)).toThrow();
+    expect(() => assertTransition(installationMachine, "ASSIGNED", "WAITING", buyer2)).not.toThrow();
+    expect(() => assertTransition(installationMachine, "WAITING", "IN_PROGRESS", buyer2)).not.toThrow();
+    expect(() => assertTransition(installationMachine, "IN_PROGRESS", "DONE", buyer2)).not.toThrow();
+    expect(() => assertTransition(installationMachine, "IN_PROGRESS", "DONE", sales)).toThrow();
   });
 });
 describe("closing an order", () => {

@@ -7,6 +7,7 @@ import { asActor, type Actor } from "@/lib/actor";
 import { WorkflowError } from "@/lib/workflow";
 import { cairoLocalToDate } from "@/lib/time";
 import { parseNum } from "@/lib/num";
+import { parseAssignment } from "@/lib/tech-assignment";
 import * as svc from "@/services/inspection.service";
 import type { FormState } from "@/lib/form";
 
@@ -41,8 +42,7 @@ export async function createInspectionAction(_: FormState, fd: FormData): Promis
       customerId: z.string().min(1, "اختار العميل"),
       type: z.enum(["INSPECTION", "MEASUREMENT"]),
       scheduledAt: z.preprocess(v => (v === "" ? undefined : v), dt.optional()),
-      fee: z.preprocess(v => (v === "" ? 0 : parseNum(v)), z.number({ invalid_type_error: "سعر المعاينة مش صحيح" }).min(0, "سعر المعاينة مش صحيح")),
-      technicianId: z.preprocess(v => (v === "" ? undefined : v), z.string().optional()),
+      fee: z.preprocess(v => (v === "" ? 0 : parseNum(v)), z.number({ invalid_type_error: "سعر الزيارة مش صحيح" }).min(0, "سعر الزيارة مش صحيح")),
       notes: z.string().optional(),
     }).parse(Object.fromEntries(fd));
     const i = await svc.createInspection(await actor(), {
@@ -60,7 +60,7 @@ export async function scheduleAction(id: string, _: FormState, fd: FormData) {
 }
 
 export async function assignAction(id: string, _: FormState, fd: FormData) {
-  return run(id, "اتسند للفني", a => svc.assignTechnician(a, id, z.string().min(1, "اختار الفني").parse(fd.get("technicianId"))));
+  return run(id, "اتحدد الفني", a => svc.assignTechnician(a, id, parseAssignment(fd)));
 }
 
 export async function transitionAction(id: string, to: Parameters<typeof svc.transition>[2], _: FormState, fd: FormData) {
@@ -73,7 +73,7 @@ export async function addMeasurementAction(id: string, _: FormState, fd: FormDat
       label: z.string().trim().min(1, "اكتب اسم الغرفة أو الشباك"),
       widthM: num("العرض مش صحيح (بالمتر)", 30),
       heightM: num("الارتفاع مش صحيح (بالمتر)", 10),
-      notes: z.string().optional(),
+      curtainType: z.string().optional(), color: z.string().optional(), notes: z.string().optional(),
     }).parse(Object.fromEntries(fd));
     return svc.addMeasurement(a, id, m);
   });

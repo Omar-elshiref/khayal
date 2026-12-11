@@ -1,3 +1,4 @@
+import { idNum } from "@/lib/format";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/services/auth.service";
 import { getQuotation } from "@/services/quotation.service";
@@ -34,10 +35,10 @@ export default async function EditQuotation({ params }: { params: Promise<{ id: 
   const fabrics = (await listSellableFabrics()).map(f => ({ ...f, pricePerM2: Number(f.pricePerM2) }));
   return (
     <>
-      <h1 className="font-display text-3xl">تعديل عرض سعر {q.number.toLocaleString("ar-EG")} (نسخة {q.version.toLocaleString("ar-EG")})</h1>
+      <h1 className="font-display text-3xl">تعديل عرض سعر {idNum(q.number)} (نسخة {q.version.toLocaleString("ar-EG")})</h1>
       {q.changeNote && <p className="mt-2 opacity-80">التعديل المطلوب: {q.changeNote}</p>}
       <div className="mt-6">
-        <QuotationEditor quotationId={q.id} customerId={q.customerId} inspectionId={q.inspectionId} fabrics={fabrics} initial={initial} inspectionCredit={Number(q.inspectionCredit)} />
+        <QuotationEditor quotationId={q.id} kind={q.kind} customerId={q.customerId} inspectionId={q.inspectionId} fabrics={fabrics} initial={initial} inspectionCredit={Number(q.inspectionCredit)} />
       </div>
     </>
   );
