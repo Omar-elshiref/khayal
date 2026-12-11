@@ -9,6 +9,9 @@ function Nav({ user, unread }: { user: U; unread: number }) {
   const items = NAV.filter(i => (!i.permission || can(user, i.permission)) && (!i.anyOf || i.anyOf.some(p => can(user, p))));
   return (
     <nav className="grid gap-1">
+      <form action="/search" className="mb-2">
+        <input name="q" placeholder="بحث: موبايل، رقم أوردر..." aria-label="بحث" className="w-full rounded-md bg-cream text-brown-900 px-3 py-2 text-sm" />
+      </form>
       <Link href="/notifications" className="flex items-center justify-between rounded-md px-3 py-2 text-gold-100 hover:bg-brown-700">
         الإشعارات
         {unread > 0 && <span className="rounded-full bg-gold-500 text-brown-900 text-xs font-semibold px-2 py-0.5" aria-label={`${unread} إشعار غير مقروء`}>{unread > 99 ? "99+" : unread.toLocaleString("ar-EG")}</span>}
